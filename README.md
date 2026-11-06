@@ -2,6 +2,8 @@
 
 长期学习记录。
 
+[学习内容组织与维护约定](docs/learning-conventions.html)：目录职责、HTML 迁移边界、内容修订与持续反馈。
+
 主要方向：
 
 - C++ / 并发 / STL
@@ -38,23 +40,4 @@
 
 ## Recording Rule
 
-每日只记录最重要的少量结论：
-
-1. 一个主题
-2. 一句话核心结论
-3. 最多 2～3 个关键点
-
-例如：
-
-```markdown
-### CAS / compare_exchange
-
-**CAS 失败时除了返回 false，还会把当前实际值写回 expected。**
-
-- weak 允许伪失败，因此通常用于循环。
-- failure memory order 约束失败时读取当前值的语义。
-```
-
-原则：
-
-> 每天记录结论，不整理知识体系；积累到一定程度后，再整理成 Topic Note。
+日常结论的写法与示例统一维护在[日常结论记录](docs/learning-conventions.html#daily-notes)。

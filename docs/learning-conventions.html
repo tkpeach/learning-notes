@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学习内容组织与维护约定</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f6f2;
+      --paper: #fff;
+      --ink: #24332e;
+      --muted: #596b63;
+      --line: #dbe3dc;
+      --accent: #23634c;
+      --soft: #edf5ef;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+    body {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 48px 32px 72px;
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 32px 40px;
+      background: var(--bg);
+      color: var(--ink);
+      font: 17px/1.9 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      overflow-wrap: anywhere;
+    }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    a:hover { text-decoration-thickness: 2px; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
+    .skip-link { position: absolute; top: -100px; left: 16px; padding: 8px 16px; background: var(--paper); }
+    .skip-link:focus { top: 12px; }
+    header { grid-column: 1 / -1; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+    header > p:first-child { margin: 0 0 22px; font-size: .85rem; }
+    .eyebrow { color: var(--accent); font-size: .8rem; font-weight: 650; letter-spacing: .12em; }
+    h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.4; letter-spacing: -.035em; margin: 8px 0 16px; }
+    .lead { max-width: 48em; color: var(--muted); margin-bottom: 0; }
+    nav { position: sticky; top: 28px; align-self: start; font-size: .88rem; }
+    nav > p { margin: 0 0 12px; color: var(--muted); font-size: .75rem; letter-spacing: .12em; }
+    nav ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+    nav a { display: block; padding: 9px 0 9px 16px; text-decoration: none; }
+    nav a:hover { background: var(--soft); border-radius: 0 6px 6px 0; }
+    main { min-width: 0; }
+    section { padding: 30px 34px; margin-bottom: 24px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+    h2 { margin: 0 0 18px; font-size: 1.35rem; line-height: 1.5; letter-spacing: -.02em; }
+    h3 { font-size: 1rem; line-height: 1.6; margin: 0 0 8px; }
+    p { margin: 0 0 18px; }
+    section > :last-child { margin-bottom: 0; }
+    ul { padding-left: 1.3em; margin: 0 0 20px; }
+    li { padding-left: .15em; margin: 0 0 12px; }
+    li::marker { color: var(--accent); }
+    strong { font-weight: 650; }
+    code { font: .86em/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--soft); border-radius: 4px; padding: .13em .35em; overflow-wrap: anywhere; }
+    table { border-collapse: collapse; width: 100%; margin: 24px 0; font-size: .9rem; }
+    caption { text-align: left; font-size: .8rem; color: var(--muted); margin-bottom: 10px; }
+    th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 14px 12px; }
+    thead th { background: var(--soft); font-weight: 600; }
+    tbody th { width: 30%; font-weight: 550; }
+    blockquote { margin: 24px 0; padding: 22px 24px; background: var(--soft); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; }
+    blockquote > :last-child { margin-bottom: 0; }
+    .note { padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--soft); border-radius: 0 8px 8px 0; }
+    details { margin-top: 20px; }
+    summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 12px 0; }
+    details[open] summary { margin-bottom: 12px; }
+    footer { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; padding-top: 8px; border-top: 1px solid var(--line); }
+    @media (max-width: 760px) {
+      body { display: block; padding: 24px 16px 40px; font-size: 16px; }
+      header { margin-bottom: 24px; }
+      nav { position: static; margin-bottom: 24px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
+      nav li { margin: 0; padding: 0; }
+      nav a { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: .8rem; }
+      section { padding: 24px 20px; }
+      table, tbody, tr, tbody th, td { display: block; width: 100%; }
+      caption { display: block; }
+      thead { display: none; }
+      tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+      th, td { padding: 4px 0; border: 0; }
+      tbody th { font-weight: 650; }
+      blockquote { padding: 18px; }
+      footer { margin-top: 28px; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #151d1a; --paper: #1c2721; --ink: #e2eae4; --muted: #a9b9ae; --line: #34463b; --accent: #9ed5b8; --soft: #26382c; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print {
+      :root { color-scheme: light; --bg: #fff; --paper: #fff; --ink: #111; --muted: #444; --line: #ccc; --accent: #222; --soft: #f5f5f5; }
+      body { display: block; max-width: none; padding: 0; font-size: 11pt; }
+      nav, .skip-link, footer { display: none; }
+      section { padding: 18px 0; border: 0; border-radius: 0; }
+      h2, h3 { break-after: avoid; }
+      tr, blockquote { break-inside: avoid; }
+      details::details-content { content-visibility: visible; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">阅读 · 整理 · 持续积累</div>
+    <h1>学习内容组织与维护约定</h1>
+    <p class="lead">帮助学习内容持续积累、便于回看和继续学习。先完成格式与入口的基础整理，后续在使用中持续体验、反馈、优化，不要求一次补齐所有材料或实验。</p>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#organization">内容来源与目录职责</a></li>
+      <li><a href="#format">格式与唯一来源</a></li>
+      <li><a href="#readability">阅读体验要求</a></li>
+      <li><a href="#maintenance">合并、修订与历史记录</a></li>
+      <li><a href="#daily-notes">日常结论记录</a></li>
+      <li><a href="#learning">学习过程与持续反馈</a></li>
+      <li><a href="#transition">迁移边界与流程盘点</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+    <section id="organization">
+      <h2>内容来源与目录职责</h2>
+      <p>内容可以来自专题学习、具体问题、材料阅读或实践观察。按目标、概念依赖、材料脉络或实际问题组织，不为满足模板虚构问题、失败案例或实验。</p>
+      <table>
+        <caption>现有目录的职责</caption>
+        <thead><tr><th scope="col">位置</th><th scope="col">用途</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">年份目录中的年月日志</th><td>当时学到的少量结论，保留时间线。</td></tr>
+          <tr><th scope="row"><code>topics/</code></th><td>持续完善的知识解释、联系、比较和适用边界。</td></tr>
+          <tr><th scope="row"><code>learning-plans/</code></th><td>专题路线、讲义、练习、复习和实际学习过程；具体组织见<a href="../learning-plans/README.md">专题约定</a>。</td></tr>
+          <tr><th scope="row"><code>research/</code></th><td>带日期的调查、候选方案及证据，注明适用时间和条件。</td></tr>
+          <tr><th scope="row"><code>llm-daily/</code></th><td>技术情报、论文等材料分析、阅读线索和复评状态；正文与运行规则、状态分别维护。</td></tr>
+          <tr><th scope="row"><code>docs/</code></th><td>仓库内容的组织与维护约定，不承载专题知识或日常执行流水。</td></tr>
+        </tbody>
+      </table>
+      <p class="note">先沿用现有目录，不为分类预建空目录。同一主题可以有路线、讲义、复习卡和学习日志，各自服务不同用途，通过链接关联。</p>
+    </section>
+    <section id="format">
+      <h2>格式与唯一来源</h2>
+      <ul>
+        <li><strong>新学习正文直接维护 HTML。</strong>新建学习正文直接使用 HTML，后续直接维护 HTML；不以 Markdown 生成后再分别编辑两份正文。</li>
+        <li><strong>历史材料分批切换。</strong>历史 Markdown 按批次迁移。尚未迁移的文件继续作为唯一正文维护，入口和链接保持有效；迁移完成后移除对应 Markdown 正文，旧版本由 Git 保留。</li>
+        <li><code>README.md</code>、<code>AGENTS.md</code>、<code>SKILL.md</code> 等协作或工具入口保留所需格式。提示词、状态和技能参考文件按其用途及调用关系处理，不强制改成 HTML。</li>
+        <li>代码、输入、CSV、JSON 等实验或证据文件保留原格式。文档格式限制不适用于这些材料，也不适用于共用 CSS、JavaScript 等阅读资源。</li>
+        <li>一种完整解释尽量在一个位置维护，其他材料链接引用；讲义的必要前置知识、复习卡短答案和日常结论可以重复，不为去重破坏独立阅读。</li>
+        <li>页面保留可读的 HTML 源码、合理的标题层级和稳定锚点。共用样式与脚本在后续阶段建立，避免逐页复制大段公共代码。</li>
+      </ul>
+    </section>
+    <section id="readability">
+      <h2>阅读体验要求</h2>
+      <p>HTML 页面面向实际阅读设计。本页已获得的版式反馈作为后续页面的起点，按内容和使用反馈调整，不把所有材料套进同一个模板。</p>
+      <ul>
+        <li><strong>正文舒适。</strong>控制行宽，提供足够字号、行距和段落留白；标题与正文层级清楚，避免整屏密集文字或页面横向溢出。</li>
+        <li><strong>长文容易定位。</strong>提供清晰的入口、章节标题和稳定锚点；长文设置目录，桌面可采用侧栏，窄屏改为不遮挡正文的导航。</li>
+        <li><strong>结构服务理解。</strong>用小标题、对照表、例子和适量重点提示组织内容，不只机械转换标签，也不把所有段落拆成卡片或列表。</li>
+        <li><strong>窄屏仍能读。</strong>表格根据内容采用分项展示或局部滚动；代码保留缩进，长代码可局部横向滚动，长路径和链接不撑破页面。</li>
+        <li><strong>信息逐步展开。</strong>核心规则和必要条件直接呈现；答案、补充解释和较长的流程盘点可折叠，入口名称应说明展开后能看到什么。折叠不应隐藏理解正文所需的关键内容。</li>
+        <li><strong>交互轻量可用。</strong>优先使用原生 HTML；正文不依赖脚本才能阅读。链接、折叠等可用键盘操作，焦点清晰；浅色和暗色模式均保持文字与背景的辨识度。</li>
+        <li><strong>按实际体验改进。</strong>新增或明显改变版式时，检查代表页面的桌面与窄屏阅读、目录跳转和折叠操作；如工具无法预览，说明未完成视觉核验，不以结构检查替代实际阅读反馈。</li>
+      </ul>
+      <p class="note">这些要求是阅读效果的基线，不规定固定配色、卡片数量或交互数量。公共样式逐步共用，具体问题在“体验—反馈—优化”中持续解决。</p>
+    </section>
+    <section id="maintenance">
+      <h2>合并、修订与历史记录</h2>
+      <h3>先查找，再补充</h3>
+      <p>整理前先读相关入口并搜索已有主题。可以自然容纳就补充原章节，只有范围确实不同才新增；新增、移动或拆分后同步相关入口与链接。长文先补导航，不按字数机械拆分。</p>
+      <h3>当前解释持续完善</h3>
+      <p>主题笔记与当前讲义可持续修订。保留概念、因果、示例、比较、前提及限制，来源或适用版本在需要判断结论时注明；不要求每篇填写完整元数据模板。</p>
+      <h3>历史记录保留语境</h3>
+      <p>年月日志、历史日报、调查快照和实验观察保留当时语境。重要纠错通过明确的勘误或后续链接说明，不能静默把旧记录改成后来才知道的结论。主题中的当前解释可以更新，并在必要时链接修正依据。</p>
+      <p>月度整理应保留完整技术细节、例子和限定条件，按主题重组，不改写成只有摘要的内容；原年月日志继续保留。实质纠错与归档整理分开处理。</p>
+      <p class="note">格式迁移只改变呈现、路径及必要链接，不顺便总结、重写或推导新结论；实质内容调整另行提交，方便检查差异。</p>
+    </section>
+    <section id="daily-notes">
+      <h2>日常结论记录</h2>
+      <p>每日只记录最重要的少量结论：每个条目围绕一个主题，写一句核心结论，最多两至三个关键点。保留影响理解的必要条件与链接，不把完整讲义搬入日志。</p>
+      <blockquote>
+        <p><strong>CAS 失败时除了返回 false，还会把当前实际值写回 expected。</strong></p>
+        <ul>
+          <li>weak 允许伪失败，因此通常用于循环。</li>
+          <li>failure memory order 约束失败时读取当前值的语义。</li>
+        </ul>
+      </blockquote>
+      <p>每天记录结论，不要求同时整理知识体系；积累到适合整理时再并入主题笔记。此处约定不替代技术情报日报自身的写作规则。</p>
+    </section>
+    <section id="learning">
+      <h2>学习过程与持续反馈</h2>
+      <ul>
+        <li>按需要保留有价值的提问、原始判断、卡点、反馈和下次起点，不抄完整聊天或工具流水。</li>
+        <li>材料准备、助手演示、学习者独立作答与实际运行分别记录；不从讲义存在或助手验证成功推断学习者已掌握。</li>
+        <li><strong>实验可以停留在真实进展上。</strong>实验按实际进展记录条件、观察、结论及限制。未运行、待验证、无收益或暂时无法完成均可如实保留，不强制补成完整闭环。</li>
+        <li>技术情报和推荐是阅读线索，不自动成为已学知识；有值得保留的深入理解后，再关联或补充到相应主题。</li>
+        <li>在实际使用中体验、反馈、优化。发现解释不足、内容难找或阅读不便时做针对性修改，不预先为所有专题增加测验、模拟器或进度体系。</li>
+      </ul>
+    </section>
+    <section id="transition">
+      <h2>迁移边界与流程盘点</h2>
+      <p>当前仅建立约定；历史正文、专题入口与生产流程尚未切换。以下为已检查到的后续调整点，本表不表示这些调整已完成。</p>
+      <details>
+        <summary>查看后续需要同步调整的 5 项流程</summary>
+        <table>
+          <caption>后续格式切换涉及的入口</caption>
+          <thead><tr><th scope="col">入口</th><th scope="col">当前依赖与后续工作</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><a href="../learning-plans/README.md">专题组织约定</a></th><td>当前约定专题入口为 README.md、资料页为 resources.md；迁移专题时同步修改文件名约定、继续学习提示词和链接。</td></tr>
+            <tr><th scope="row"><a href="../llm-daily/AI前沿日报/PROMPT.md">日报提示词</a></th><td>多处指定 YYYY-MM-DD.md 和 Markdown 正文；切换输出时保留扫描、证据判断、cursor 推进及先日报后状态的主路径。</td></tr>
+            <tr><th scope="row"><a href="../llm-daily/skills/learning-material-analysis/SKILL.md">学习材料分析技能</a>及<a href="../llm-daily/skills/learning-material-analysis/references/output-template.md">输出模板</a></th><td>现有 Markdown 报告与 YAML 知识卡模板；后续适配学习正文的 HTML 保存方式，保留证据、不确定性及分析规则。</td></tr>
+            <tr><th scope="row">仓库外日报技能与自动化</th><td><code>/Users/ych/.codex/skills/ai-frontier-daily/SKILL.md</code> 读取现有提示词与状态；<code>/Users/ych/.codex/automations/ai-2/automation.toml</code> 的任务指令仍指定 YYYY-MM-DD.md。切换时同步检查，保留现有聊天、调度和用户设置。</td></tr>
+            <tr><th scope="row">仓库外月度整理技能</th><td><code>/Users/ych/.codex/skills/monthly-learning-note-organization/SKILL.md</code> 当前按 Markdown 检查；后续适配 HTML，同时保留技术细节与原日志。关联任务如有路径或格式约定，届时一并核对。</td></tr>
+          </tbody>
+        </table>
+        <p>持续产出中的材料，其路径迁移与仓库内生产规则在同一提交切换；仓库外技能与自动化另行同步确认，仓库提交不能代表外部修改已生效。过渡期不因目标格式而抢先改变既有任务。</p>
+      </details>
+      <p>各批次核对内容保留、链接与必要的页面展示即可；全文搜索、复杂交互、进度同步及历史实验补验按后续实际需要安排。</p>
+    </section>
+  </main>
+  <footer>本页维护组织原则与迁移边界。阅读体验在实际使用中持续改进。</footer>
+</body>
+</html>
