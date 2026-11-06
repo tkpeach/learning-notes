@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>M03 导师验证记录</title>
+  <link rel="stylesheet" href="../../../../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../../../../README.md">仓库首页</a> · <a href="../../../README.html">专题入口</a></p>
+    <div class="eyebrow">Rust 生命周期 · 专题学习</div>
+    <h1>M03 导师验证记录</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#01-a">01-a</a></li>
+      <li><a href="#01-b">01-b</a></li>
+      <li><a href="#02-original">02-original</a></li>
+      <li><a href="#02-external-fixed">02-external-fixed</a></li>
+      <li><a href="#02-owned-accessor">02-owned-accessor</a></li>
+      <li><a href="#03-original">03-original</a></li>
+      <li><a href="#03-owned-fixed">03-owned-fixed</a></li>
+      <li><a href="#04-original">04-original</a></li>
+      <li><a href="#01-a-constrained">01-a-constrained</a></li>
+      <li><a href="#02-self-contract">02-self-contract</a></li>
+      <li><a href="#04-later-use">04-later-use</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>环境：2026-10-20，rustc 1.98.0，Rust 2024 edition。完整函数和 main 由导师根据提交补齐；不是学习者独立编写全部实现的证据。原题、尝试与修复版本分文件保存。构建产物位于临时目录并已清理。</p>
+</section>
+<section class="chapter">
+<h2 id="01-a">01-a</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+<pre><code class="language-text">message
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="01-b">01-b</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0597]: `owner` does not live long enough
+ --&gt; learning-plans/rust-lifetimes/exercises/08-application/attempts/01-b.rs:5:54
+  |
+5 |  { let owner = String::from(&quot;message&quot;); view = build(owner.as_str(), &quot;note&quot;); }
+  |        -----                                         ^^^^^                    - `owner` dropped here while still borrowed
+  |        |                                             |
+  |        binding `owner` declared here                 borrowed value does not live long enough
+6 |  println!(&quot;{}&quot;, view.text);
+  |                 --------- borrow later used here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0597`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="02-original">02-original</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0425]: cannot find value `text` in this scope
+ --&gt; learning-plans/rust-lifetimes/exercises/08-application/attempts/02-original.rs:2:45
+  |
+2 | impl&lt;'a&gt; View&lt;'a&gt; { fn raw(&amp;self) -&gt; &amp;str { text } }
+  |                                             ^^^^
+  |
+help: you might have meant to use the available field
+  |
+2 | impl&lt;'a&gt; View&lt;'a&gt; { fn raw(&amp;self) -&gt; &amp;str { self.text } }
+  |                                             +++++
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0425`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="02-external-fixed">02-external-fixed</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+</section>
+<section class="chapter">
+<h2 id="02-owned-accessor">02-owned-accessor</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+</section>
+<section class="chapter">
+<h2 id="03-original">03-original</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0515]: cannot return value referencing local variable `message`
+ --&gt; learning-plans/rust-lifetimes/exercises/08-application/attempts/03-original.rs:3:2
+  |
+3 |  message.as_str()
+  |  -------^^^^^^^^^
+  |  |
+  |  returns a value referencing data owned by the current function
+  |  `message` is borrowed here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0515`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="03-owned-fixed">03-owned-fixed</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+<pre><code class="language-text">Hello, Rust!
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="04-original">04-original</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+<pre><code class="language-text">rust
+rust!
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="01-a-constrained">01-a-constrained</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0597]: `note` does not live long enough
+ --&gt; learning-plans/rust-lifetimes/exercises/08-application/attempts/01-a-constrained.rs:5:76
+  |
+5 |  { let note = String::from(&quot;temporary note&quot;); view = build(owner.as_str(), note.as_str()); }
+  |        ----                                                                ^^^^            - `note` dropped here while still borrowed
+  |        |                                                                   |
+  |        binding `note` declared here                                        borrowed value does not live long enough
+6 |  println!(&quot;{}&quot;, view.text);
+  |                 --------- borrow later used here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0597`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="02-self-contract">02-self-contract</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0597]: `view` does not live long enough
+ --&gt; learning-plans/rust-lifetimes/exercises/08-application/attempts/02-self-contract.rs:5:55
+  |
+5 |  { let view = View { text: owner.as_str() }; result = view.raw(); }
+  |        ----                                           ^^^^        - `view` dropped here while still borrowed
+  |        |                                              |
+  |        binding `view` declared here                   borrowed value does not live long enough
+6 |  assert_eq!(result, &quot;message&quot;);
+  |  ----------------------------- borrow later used here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0597`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="04-later-use">04-later-use</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0502]: cannot borrow `owner` as mutable because it is also borrowed as immutable
+ --&gt; learning-plans/rust-lifetimes/exercises/08-application/attempts/04-later-use.rs:6:2
+  |
+4 |  let view = View { text: owner.as_str() };
+  |                          ----- immutable borrow occurs here
+5 |  println!(&quot;{}&quot;, view.text);
+6 |  owner.push_str(&quot;!&quot;);
+  |  ^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here
+7 |  println!(&quot;{owner}&quot;);
+8 |  println!(&quot;{}&quot;, view.text);
+  |                 --------- immutable borrow later used here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0502`.
+</code></pre>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../../../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

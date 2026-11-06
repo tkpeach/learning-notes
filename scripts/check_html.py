@@ -53,6 +53,11 @@ class Page(HTMLParser):
         else:
             self.stack.pop()
 
+    def handle_startendtag(self, tag, attributes):
+        self.handle_starttag(tag, attributes)
+        if tag not in VOID:
+            self.handle_endtag(tag)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

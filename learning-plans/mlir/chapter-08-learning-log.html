@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 08 章学习记录：Tensor、MemRef、形状与 Affine</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 08 章学习记录：Tensor、MemRef、形状与 Affine</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#学习材料">学习材料</a></li>
+      <li><a href="#章节目标">章节目标</a></li>
+      <li><a href="#练习与验收">练习与验收</a></li>
+      <li><a href="#小结">小结</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>状态：已完成（IR 解析与 verifier 验证通过；未做数值执行）</p>
+<p>本章学习从用户要求“继续”后开始。按其偏好，先完成结构化讲义，再逐步做练习；多题或长回答会提供带简洁填写框架的仓库文档。</p>
+</section>
+<section class="chapter">
+<h2 id="学习材料">学习材料</h2>
+<ul>
+<li><a href="chapter-08-lesson-01.html">第 08 章讲义</a></li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="章节目标">章节目标</h2>
+<ul>
+<li>分辨 Tensor 值语义与 MemRef 可变内存语义。</li>
+<li>读出 rank、形状、元素类型、动态维度与布局。</li>
+<li>理解索引、切片/视图、分配和生命周期。</li>
+<li>初步判断 Affine map/循环的维度、符号和表达式约束。</li>
+<li>认识解析验证、变换、执行、性能验证各自的结论边界。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="练习与验收">练习与验收</h2>
+<p>集中练习与可编辑答案：<a href="exercises/chapter-08/answers.html">exercises/chapter-08/answers.html</a>。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>状态</th>
+<th>记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tensor 替换元素并比较新旧值</td>
+<td>已完成</td>
+<td>正确追踪 <code>%old=1</code>、<code>%new=9</code>，理解 insert 产生新 SSA 值</td>
+</tr>
+<tr>
+<td>MemRef 初始化、写入、读取和释放</td>
+<td>已完成</td>
+<td>读取值 9，了解未初始化位置与 dealloc 后访问的风险</td>
+</tr>
+<tr>
+<td>Affine 映射与一般索引表达式比较</td>
+<td>已完成</td>
+<td>正确代入 map 并判断四类表达式；已补充 symbol 的参数/不变性含义</td>
+</tr>
+<tr>
+<td>工具验证与运行结果</td>
+<td>已完成（限 IR 验证）</td>
+<td>本机 LLVM/MLIR 22.1.8 的 <code>mlir-opt --verify-each</code> 三个输入均退出码 0；没有声称完成数值执行</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="小结">小结</h2>
+<p>Tensor 以不可变 SSA 值建模，<code>tensor.insert</code> 返回新值；MemRef 表示可变存储，<code>memref.store</code> 写入该存储且无结果。类型中的 shape 描述 rank 和各维 extent，layout/stride 描述坐标到线性位置的映射。Affine map 把迭代维度与区域内不变参数分开，以受限表达式支持静态分析。完整答案与逐项导师反馈见 <a href="exercises/chapter-08/answers.html">集中练习</a>。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-10-27</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a></p>
+    <div class="eyebrow">AI 前沿日报 · 历史阅读</div>
+    <h1>AI 前沿日报｜2026-10-27</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#今日总览">今日总览</a></li>
+      <li><a href="#业界进展">业界进展</a></li>
+      <li><a href="#系统与编译器进展">系统与编译器进展</a></li>
+      <li><a href="#github-高价值项目洞察">GitHub 高价值项目洞察</a></li>
+      <li><a href="#科研进展">科研进展</a></li>
+      <li><a href="#本期最值得关注">本期最值得关注</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p id="part-13" class="part-label">Part 1/3</p>
+</section>
+<section class="chapter">
+<h2 id="今日总览">今日总览</h2>
+<p>今天值得看的增量集中在 AI 基础设施的故障恢复与观测：Mission Control 2.5 的 Kubernetes 恢复链路有了更具体的技术解读，Minerva 则展示了如何把设备异常关联到受影响的训练作业。两者的学习价值在控制流程、证据链与交付边界，现有材料尚不足以证明普遍的集群收益。</p>
+<p>EmbeddingGemma 2 的到期复评补到一份外部文本检索实验：多模态能力扩展不代表原有文本检索可以直接升级替换。</p>
+</section>
+<section class="chapter">
+<h2 id="业界进展">业界进展</h2>
+<h3 id="embeddinggemma-2补充外部文本检索证据迁移前应保留旧模型对照">EmbeddingGemma 2：补充外部文本检索证据，迁移前应保留旧模型对照</h3>
+<p><strong>质量：B｜重要性：中｜Personal Utility：高｜证据成熟度：M2（外部测试，复现资产未完整核验）</strong></p>
+<p>Stuga 10 月 9 日的一手实验在本次复评补入：MIRACL 中、英、韩共 1,405 个问题，同为 BF16 时，v1/v2 的纯向量 nDCG@10 为 61.1/55.5；加入 BM25 后差距缩小。实验另区分了量化与提示词影响，因此比单一应用体感更有参考价值。但它只测文本检索，v2 截断至 2,048 token，不能据此否定代码或多模态能力；实验子目录本次未成功读取，尚不能认定完整复现。当前做笔记/RAG 检索，先保留旧模型与同精度对照，再单独测混合检索和距离阈值。<strong>了解即可，5～20 分钟。</strong><a href="https://stuga.dev/blog/embeddinggemma-v1-vs-v2">实验原文</a>、<a href="https://huggingface.co/google/embeddinggemma-2">官方模型卡</a>、<a href="https://github.com/stuga-dev/experiments">实验仓库</a>。</p>
+<p id="part-23" class="part-label">Part 2/3</p>
+</section>
+<section class="chapter">
+<h2 id="系统与编译器进展">系统与编译器进展</h2>
+<h3 id="mission-control-25把任务恢复与硬件维修拆成并行链路">Mission Control 2.5：把任务恢复与硬件维修拆成并行链路</h3>
+<p><strong>质量：B｜重要性：高｜Personal Utility：高｜证据成熟度：M0（公开说明，未核验恢复引擎核心代码）</strong></p>
+<p>10 月 26 日的新技术解读说明，原先面向 Slurm 的恢复引擎扩展到了 Run:ai 管理的 Kubernetes 工作负载。这里最有价值的是职责划分：调度器继续负责放置；任务恢复服务结合失败历史、作业拓扑判断重试或重新排队；硬件恢复服务隔离可疑节点并开展诊断。硬件出错时，健康节点上的任务恢复与故障节点维修可以并行；短暂软件错误则按策略重试，避免无谓地缩小可调度资源池。<a href="https://developer.nvidia.com/blog/how-nvidia-mission-control-2-5-brings-autonomous-recovery-to-kubernetes/">官方技术解读</a>。</p>
+<p>版本说明进一步收紧了适用范围：autonomous job recovery v1.7.0 的接入指向 Run:ai KAI scheduler 与 Kubeflow PyTorch training operators，并通过更新作业规格排除最近异常涉及的节点。NVRx 需要单独安装；Vera Rubin NVL72 的早期支持只覆盖必要的 bring-up，本版不支持其 Run:ai 与恢复引擎。说明页更新于 10 月 23 日，今天是技术解读，不能当成所有组件的首次发布。<a href="https://docs.nvidia.com/mission-control/docs/systems-quick-start-guide/2.5.0/nmc-release-notes.html">2.5.0 发布说明</a>。</p>
+<p>材料没有提供可复核的故障注入对照或统一 MTTR 数字，故维持 B 级。学习时重点画出“识别故障→排除节点→重排作业→恢复 checkpoint→诊断后重新准入”的状态转换，检查重复重试、重复维修与错误隔离如何控制；自动重启本身也不证明 checkpoint 恢复后的训练状态正确。学完可更具体地审查训练平台的恢复设计与责任边界。<strong>立即学习，1～3 小时</strong>，先读技术文三个故障场景，再对照发布说明的 ARE 与平台支持表。</p>
+<h3 id="minerva用作业与拓扑关联异常先学关联机制与访问边界">Minerva：用作业与拓扑关联异常，先学关联机制与访问边界</h3>
+<p><strong>质量：B｜重要性：中｜Personal Utility：高｜证据成熟度：M0（公开文档，未核验核心实现）</strong></p>
+<p>10 月 26 日技术文将灰故障、拓扑与作业上下文串起来；文档已给出按 <code>jobId</code> 等维度或网络拓扑分组的配置。它能帮助缩小排查范围，告警相关性仍需进一步验证根因，案例节省时长属于厂商估算。<a href="https://developer.nvidia.com/blog/how-nvidia-minerva-turns-telemetry-chaos-into-peak-gpu-yield/">技术文</a>、<a href="https://networking-docs.nvidia.com/minerva/1.0.1/configure-auto-correlation">关联配置</a>。交付上，Mission Control 说明仍将其列为限量 beta；MCP 是认证、只读查询接口。另一个 1.0.1 文档明确部分后端 API 默认未认证、租户隔离仅覆盖指定数据类型，不能将 MCP 的认证能力外推到整个平台。当前值得借鉴的是证据关联设计；<strong>了解即可，5～20 分钟</strong>。<a href="https://networking-docs.nvidia.com/minerva/1.0.1/release-notes">发布与访问边界</a>、<a href="https://networking-docs.nvidia.com/minerva/1.0.1/nvidia-minerva-mcp">MCP 说明</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="github-高价值项目洞察">GitHub 高价值项目洞察</h2>
+<p>本窗口该部分无重要新增。</p>
+<p id="part-33" class="part-label">Part 3/3</p>
+</section>
+<section class="chapter">
+<h2 id="科研进展">科研进展</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<section class="chapter">
+<h2 id="本期最值得关注">本期最值得关注</h2>
+<p><strong>Mission Control 的故障恢复职责划分。</strong> 当前最值得投入的是理解任务、调度器与硬件维修如何配合，以及何时允许节点重新承接任务。<strong>立即学习，1～3 小时</strong>；以现有训练平台为对象画一次故障状态图，找出重试、隔离与 checkpoint 验证分别由谁负责。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

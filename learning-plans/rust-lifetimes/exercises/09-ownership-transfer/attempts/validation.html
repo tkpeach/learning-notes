@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>M04 集中验证 · 2026-10-21</title>
+  <link rel="stylesheet" href="../../../../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../../../../README.md">仓库首页</a> · <a href="../../../README.html">专题入口</a></p>
+    <div class="eyebrow">Rust 生命周期 · 专题学习</div>
+    <h1>M04 集中验证 · 2026-10-21</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#01-pass">01-pass</a></li>
+      <li><a href="#01-slice">01-slice</a></li>
+      <li><a href="#01-transfer">01-transfer</a></li>
+      <li><a href="#02-temporary-original">02-temporary-original</a></li>
+      <li><a href="#02-borrow-user-fixed">02-borrow-user-fixed</a></li>
+      <li><a href="#02-owned-user-attempt">02-owned-user-attempt</a></li>
+      <li><a href="#02-owned-fixed">02-owned-fixed</a></li>
+      <li><a href="#03-user-original">03-user-original</a></li>
+      <li><a href="#03-view-field-fixed">03-view-field-fixed</a></li>
+      <li><a href="#03-snapshot-field-only">03-snapshot-field-only</a></li>
+      <li><a href="#03-into-field-only">03-into-field-only</a></li>
+      <li><a href="#03-fixed">03-fixed</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>环境：rustc 1.98.0 (88d9e12ae 2026-08-18) (Homebrew)；Rust 2024 edition。完整调用及断言由导师补齐。用户原始提交、仅修正字段访问的隔离版本、完整修复版分别保存；不把导师代码记为学习者独立实现。构建产物位于临时目录并已清理。</p>
+</section>
+<section class="chapter">
+<h2 id="01-pass">01-pass</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+</section>
+<section class="chapter">
+<h2 id="01-slice">01-slice</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0515]: cannot return value referencing function parameter `s`
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/01-slice.rs:1:38
+  |
+1 | fn slice&lt;'a&gt;(s: String) -&gt; &amp;'a str { s.as_str() }
+  |                                      -^^^^^^^^^
+  |                                      |
+  |                                      returns a value referencing data owned by the current function
+  |                                      `s` is borrowed here
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0515`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="01-transfer">01-transfer</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+</section>
+<section class="chapter">
+<h2 id="02-temporary-original">02-temporary-original</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0716]: temporary value dropped while borrowed
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/02-temporary-original.rs:2:30
+  |
+2 | fn main() { let result=label(String::from(&quot;  rust  &quot;).as_str()); println!(&quot;{result}&quot;); }
+  |                              ^^^^^^^^^^^^^^^^^^^^^^^^          -            ------ borrow later used here
+  |                              |                                 |
+  |                              |                                 temporary value is freed at the end of this statement
+  |                              creates a temporary value which is freed while still in use
+  |
+help: consider using a `let` binding to create a longer lived value
+  |
+2 ~ fn main() { let binding = String::from(&quot;  rust  &quot;);
+3 ~ let result=label(binding.as_str()); println!(&quot;{result}&quot;); }
+  |
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0716`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="02-borrow-user-fixed">02-borrow-user-fixed</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+<pre><code class="language-text">rust
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="02-owned-user-attempt">02-owned-user-attempt</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0308]: mismatched types
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/02-owned-user-attempt.rs:1:37
+  |
+1 | fn label(input: String) -&gt; String { input.trim() }
+  |                            ------   ^^^^^^^^^^^^ expected `String`, found `&amp;str`
+  |                            |
+  |                            expected `String` because of return type
+  |
+help: try using a conversion method
+  |
+1 | fn label(input: String) -&gt; String { input.trim().to_string() }
+  |                                                 ++++++++++++
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0308`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="02-owned-fixed">02-owned-fixed</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+<pre><code class="language-text">rust
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="03-user-original">03-user-original</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0425]: cannot find value `text` in this scope
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/03-user-original.rs:3:26
+  |
+3 | fn view(&amp;self) -&gt; &amp;str { text.as_str() }
+  |                          ^^^^
+  |
+help: you might have meant to use the available field
+  |
+3 | fn view(&amp;self) -&gt; &amp;str { self.text.as_str() }
+  |                          +++++
+
+error[E0425]: cannot find value `text` in this scope
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/03-user-original.rs:4:32
+  |
+4 | fn snapshot(&amp;self) -&gt; String { text.copied() }
+  |                                ^^^^
+  |
+help: you might have meant to use the available field
+  |
+4 | fn snapshot(&amp;self) -&gt; String { self.text.copied() }
+  |                                +++++
+
+error[E0425]: cannot find value `text` in this scope
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/03-user-original.rs:5:37
+  |
+5 | fn into_text(&amp;mut self) -&gt; String { text }
+  |                                     ^^^^
+  |
+help: you might have meant to use the available field
+  |
+5 | fn into_text(&amp;mut self) -&gt; String { self.text }
+  |                                     +++++
+
+error: aborting due to 3 previous errors
+
+For more information about this error, try `rustc --explain E0425`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="03-view-field-fixed">03-view-field-fixed</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+</section>
+<section class="chapter">
+<h2 id="03-snapshot-field-only">03-snapshot-field-only</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0599]: `String` is not an iterator
+   --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/03-snapshot-field-only.rs:2:58
+    |
+  2 | impl Document { fn snapshot(&amp;self) -&gt; String { self.text.copied() } }
+    |                                                          ^^^^^^ `String` is not an iterator
+    |
+   ::: /opt/homebrew/Cellar/rust/1.98.0/lib/rustlib/src/rust/library/alloc/src/string.rs:353:1
+    |
+353 | pub struct String {
+    | ----------------- doesn't satisfy `String: Iterator`
+    |
+    = note: the following trait bounds were not satisfied:
+            `String: Iterator`
+            which is required by `&amp;mut String: Iterator`
+            `str: Iterator`
+            which is required by `&amp;mut str: Iterator`
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0599`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="03-into-field-only">03-into-field-only</h2>
+<p>编译退出码：1。</p>
+<pre><code class="language-text">error[E0507]: cannot move out of `self.text` which is behind a mutable reference
+ --&gt; learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/03-into-field-only.rs:2:53
+  |
+2 | impl Document { fn into_text(&amp;mut self) -&gt; String { self.text } }
+  |                                                     ^^^^^^^^^ move occurs because `self.text` has type `String`, which does not implement the `Copy` trait
+  |
+help: consider cloning the value if the performance cost is acceptable
+  |
+2 | impl Document { fn into_text(&amp;mut self) -&gt; String { self.text.clone() } }
+  |                                                              ++++++++
+
+error: aborting due to 1 previous error
+
+For more information about this error, try `rustc --explain E0507`.
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="03-fixed">03-fixed</h2>
+<p>编译退出码：0。</p>
+<p>运行退出码：0。</p>
+<pre><code class="language-text">rust
+</code></pre>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../../../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

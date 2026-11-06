@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 09 章学习记录：用 C++ 创建、遍历与修改 IR</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 09 章学习记录：用 C++ 创建、遍历与修改 IR</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#学习材料">学习材料</a></li>
+      <li><a href="#章节目标">章节目标</a></li>
+      <li><a href="#练习与验收">练习与验收</a></li>
+      <li><a href="#小结">小结</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>状态：学习进行中</p>
+</section>
+<section class="chapter">
+<h2 id="学习材料">学习材料</h2>
+<ul>
+<li><a href="chapter-09-lesson-01.html">第 09 章讲义</a></li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="章节目标">章节目标</h2>
+<ul>
+<li>用 C++ 理解并操作 MLIR IR 的层级与 SSA 数据流。</li>
+<li>管理 Context、Dialect、Module 和借用句柄的生命周期。</li>
+<li>用类型化 Op、OpBuilder、walk 检查或创建 IR。</li>
+<li>修改 IR 时维护 use-def、类型、支配、terminator 和遍历不变量。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="练习与验收">练习与验收</h2>
+<p>集中练习与可编辑记录：<a href="exercises/chapter-09/answers.html">exercises/chapter-09/answers.html</a>。C++ 工程骨架：<code>exercises/chapter-09/CMakeLists.txt</code>、<code>exercises/chapter-09/main.cpp</code>。</p>
+<p>按学习者反馈，本章练习文档新增 22.1.8 本机 API 速查、头文件与 <code>rg</code> 查找命令，避免为推进 TODO 猜 API 名称；练习完成后新增费曼复述、导师边界追问、修正解释和迁移检验。核心计数与 IR 构造仍由学习者完成。</p>
+<p>环境初检（2026-10-12）：本机 <code>llvm-config</code> 与 <code>mlir-opt</code> 均为 22.1.8；存在 MLIR 头文件、MLIR CMake package 和库文件，且 CMake 可用。工程尚未构建，练习代码尚未验证。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>状态</th>
+<th>记录</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>遍历并统计 <code>arith.addi</code> / <code>arith.muli</code></td>
+<td>待回答</td>
+<td>给定两个函数的输入，其中 <code>arith.subi</code> 是计数干扰项</td>
+</tr>
+<tr>
+<td>Builder 生成参数加一函数</td>
+<td>待回答</td>
+<td>由 TODO 骨架创建 Module、FuncOp、Block 和运算</td>
+</tr>
+<tr>
+<td>条件变化迁移</td>
+<td>待回答</td>
+<td>将加一函数改为参数乘 3 的函数</td>
+</tr>
+<tr>
+<td>构建、打印与 verifier 检查</td>
+<td>待执行</td>
+<td>配置命令和 <code>mlir-opt --verify-each</code> 命令写在答案文档中</td>
+</tr>
+<tr>
+<td>句柄所有权与失效分析</td>
+<td>待回答</td>
+<td>对照 OwningOpRef、Op wrapper、Builder 和 walk</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="小结">小结</h2>
+<p>待学习后填写。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

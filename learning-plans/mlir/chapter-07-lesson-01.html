@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 07 章讲义：SCF、CF 与控制流</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 07 章讲义：SCF、CF 与控制流</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-控制流的两种表示">1. 控制流的两种表示</a></li>
+      <li><a href="#2-条件分支scfif">2. 条件分支：scf.if</a></li>
+      <li><a href="#3-循环scffor">3. 循环：scf.for</a></li>
+      <li><a href="#4-scfwhile-与循环携带值">4. scf.while 与循环携带值</a></li>
+      <li><a href="#5-显式-cfgblock边与-cf-终结操作">5. 显式 CFG：Block、边与 cf 终结操作</a></li>
+      <li><a href="#6-scf-与-cf-的对应关系">6. SCF 与 CF 的对应关系</a></li>
+      <li><a href="#7-如何判断练习完成到哪一层">7. 如何判断练习完成到哪一层</a></li>
+      <li><a href="#本讲官方资料">本讲官方资料</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>本讲先系统理解结构化和显式控制流，再集中练习。核心问题是：程序下一步会执行哪里，以及跨路径/跨迭代的 SSA 值如何传递。</p>
+</section>
+<section class="chapter">
+<h2 id="1-控制流的两种表示">1. 控制流的两种表示</h2>
+<p>控制流决定操作的执行路径。MLIR 中常见两层表示：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>表示</th>
+<th>Dialect</th>
+<th>主要结构</th>
+<th>阅读重点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>结构化控制流</td>
+<td><code>scf</code></td>
+<td><code>scf.if</code>、<code>scf.for</code>、<code>scf.while</code> 等 Operation 与 Region</td>
+<td>分支/循环的形状和边界直接可见</td>
+</tr>
+<tr>
+<td>显式控制流图</td>
+<td><code>cf</code></td>
+<td>Block、跳转终结操作、控制流边</td>
+<td>每条跳转路径、目标 Block 参数都显式列出</td>
+</tr>
+</tbody>
+</table></div>
+<p>典型 lowering 会把 SCF 转成 CF，再继续降到目标相关 IR。转换后计算含义仍需保留，但显式 Region 结构会变成基本块及分支边。<a href="https://mlir.llvm.org/docs/Dialects/SCFDialect/">SCF Dialect</a>、<a href="https://mlir.llvm.org/docs/Passes/#convert-scf-to-cf">SCF-to-CF pass</a></p>
+</section>
+<section class="chapter">
+<h2 id="2-条件分支scfif">2. 条件分支：<code>scf.if</code></h2>
+<pre><code class="language-mlir">%chosen = scf.if %cond -&gt; (i32) {
+  %a = arith.constant 7 : i32
+  scf.yield %a : i32
+} else {
+  %b = arith.constant 9 : i32
+  scf.yield %b : i32
+}
+</code></pre>
+<ul>
+<li><code>%cond</code> 是 <code>i1</code> 条件。运行时为真走 then Region，否则走 else Region。</li>
+<li><code>scf.if</code> 可以产生零个或多个结果。这里产生一个 <code>i32</code> 结果 <code>%chosen</code>。</li>
+<li>每个分支的局部值通过 <code>scf.yield</code> 交给父 <code>scf.if</code>；外部只使用 <code>%chosen</code>。</li>
+<li>有结果时，then 和 else 都必须提供结果，且数量、类型与父操作的结果匹配。</li>
+<li>无结果的 <code>scf.if</code> 可以不写 <code>else</code>；若有结果，就需要完整的两个分支。</li>
+</ul>
+<p>这描述的是 IR 结构和语义，不代表验证器实际执行了两条分支。</p>
+</section>
+<section class="chapter">
+<h2 id="3-循环scffor">3. 循环：<code>scf.for</code></h2>
+<p><code>scf.for</code> 适合已知上下界和步长的循环。标准形式的区间是<strong>左闭右开</strong>：包含 lower bound，不包含 upper bound。<code>0</code> 到 <code>5</code>、步长 <code>1</code> 的归纳变量依次为 <code>0,1,2,3,4</code>，总计五次。</p>
+<pre><code class="language-mlir">%sum = scf.for %iv = %c0 to %c5 step %c1
+    iter_args(%sum_iter = %sum_init) -&gt; (i32) {
+  %iv_i32 = arith.index_cast %iv : index to i32
+  %sum_next = arith.addi %sum_iter, %iv_i32 : i32
+  scf.yield %sum_next : i32
+}
+</code></pre>
+<p>此例中：</p>
+<ul>
+<li><code>%iv</code> 是循环体 Region 的 Block 参数，表示当前迭代值。</li>
+<li><code>%sum_init</code> 是循环开始前的初始累加值。</li>
+<li><code>iter_args(%sum_iter = %sum_init)</code> 将循环携带变量的初始值绑定到循环体参数 <code>%sum_iter</code>。</li>
+<li>每轮的 <code>scf.yield %sum_next</code> 把下轮的 <code>%sum_iter</code> 值传下去；最后一轮的 yield 成为整个 <code>scf.for</code> 的结果 <code>%sum</code>。</li>
+<li>循环携带值每轮的静态 Type 不变；初值、Region 参数、yield 值和循环结果必须匹配。</li>
+</ul>
+<p>示例选择 <code>index</code> 作为边界和归纳变量类型，因为它用于索引且宽度依目标而定。示例将 <code>%iv</code> 转为 <code>i32</code> 后参与整数累加。转换必须显式写出，不能把 <code>%iv</code> 当成 <code>i32</code> 直接相加。</p>
+<h3 id="手工追踪-0-到-4-的累加">手工追踪 0 到 4 的累加</h3>
+<p>若 <code>%sum_init = 0</code>，每轮开始时的 <code>%sum_iter</code> 与本轮结束后的 <code>%sum_next</code> 为：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th style="text-align:right"><code>%iv</code></th>
+<th style="text-align:right">进入循环体的 <code>%sum_iter</code></th>
+<th style="text-align:right"><code>scf.yield</code> 的 <code>%sum_next</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">6</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">6</td>
+<td style="text-align:right">10</td>
+</tr>
+</tbody>
+</table></div>
+<p>所以在该数学例子中循环最终结果是 <code>10</code>。这张表是手工推演，不等于运行程序或实测性能。</p>
+<h3 id="多个-iter_args">多个 <code>iter_args</code></h3>
+<p>例如在同一个循环里同时累计和与积：</p>
+<pre><code class="language-mlir">%sum, %product = scf.for %iv = %c0 to %c5 step %c1
+    iter_args(%sum_iter = %sum_init, %product_iter = %product_init)
+    -&gt; (i32, i32) {
+  %iv_i32 = arith.index_cast %iv : index to i32
+
+  %sum_next = arith.addi %sum_iter, %iv_i32 : i32
+  %factor = arith.addi %iv_i32, %one_i32 : i32
+  %product_next = arith.muli %product_iter, %factor : i32
+
+  scf.yield %sum_next, %product_next : i32, i32
+}
+</code></pre>
+<p>假设 <code>%sum_init = 0</code>、<code>%product_init = 1</code>，且 <code>%c0</code>、<code>%c5</code>、<code>%c1</code> 是 <code>index</code> 类型的 0、5、1，<code>%one_i32</code> 是 <code>i32</code> 常量 1。循环变量取 0 到 4：sum 累计 <code>0+1+2+3+4=10</code>；product 累计 <code>(0+1)(1+1)(2+1)(3+1)(4+1)=120</code>。因此结果按顺序对应 <code>%sum = 10</code>、<code>%product = 120</code>。</p>
+<p>可把多个 <code>iter_args</code> 看成多组并行的“初始状态 → 当前状态 → 下一状态 → 最终结果”：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th style="text-align:right">顺序</th>
+<th>循环外初始值</th>
+<th>循环体当前值</th>
+<th>本轮 yield 的下一值</th>
+<th>循环最终 Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">1</td>
+<td><code>%sum_init</code></td>
+<td><code>%sum_iter</code></td>
+<td><code>%sum_next</code></td>
+<td><code>%sum</code></td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td><code>%product_init</code></td>
+<td><code>%product_iter</code></td>
+<td><code>%product_next</code></td>
+<td><code>%product</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>各列按位置一一对应。<code>iter_args</code> 声明两个状态，结果类型也有两个，<code>scf.yield</code> 必须按相同顺序传出两个值；此例中每一项的初值、循环体参数、yield 值和结果都必须是 <code>i32</code>。若循环零次执行，循环结果保留初始状态。</p>
+<h3 id="如何从算法判断哪些变量要成为-iter_args">如何从算法判断哪些变量要成为 <code>iter_args</code></h3>
+<p>先把算法改写成递推关系，再对应到 IR：</p>
+<pre><code class="language-text">sum_0 = 0
+sum_(i+1) = sum_i + i
+
+product_0 = 1
+product_(i+1) = product_i * (i + 1)
+</code></pre>
+<p>凡是“本轮的新值要成为下一轮的旧值”的状态，都需要循环携带。常见例子是累计和、累计积、运行中的最小/最大值、循环状态、上一项值。</p>
+<p>这些通常不需要 <code>iter_args</code>：</p>
+<ul>
+<li>每轮会重新计算且不依赖前一轮结果的临时值，例如 <code>%iv_i32</code>、<code>%factor</code>。</li>
+<li>循环过程中保持不变的值，例如循环外的常量或输入；它们可以直接在循环体中使用，不用每轮 yield。</li>
+<li>归纳变量 <code>%iv</code>：它由 <code>scf.for</code> 的边界和步长管理，是循环体自带的 Region 参数，不放进 <code>iter_args</code>。</li>
+</ul>
+<p>分析时可问自己：<strong>下一轮是否需要上一轮更新后的这个值？循环结束后是否需要它的最终值？</strong> 前者决定它是否是循环携带状态；后者决定是否会使用 <code>scf.for</code> 对应的 Result。状态即使不在循环后使用，只要下一轮需要它，仍需携带。</p>
+<h3 id="面对一份已有用户代码的查找流程">面对一份已有用户代码的查找流程</h3>
+<p>不要只搜索 <code>+=</code>。按以下顺序看循环体的数据流：</p>
+<ol>
+<li><strong>圈定循环与迭代边界</strong>：找出进入循环前的初始状态、循环体、回到下一轮的位置，以及循环退出后继续使用的值。</li>
+<li><strong>列出循环体会读写的变量/值</strong>：记录循环体中被读取、被更新、在退出后仍可能使用的内容。</li>
+<li><strong>沿回边追踪依赖</strong>：检查某个变量的本轮新值是否会在下一轮被读取。若会，它是 loop-carried state；从首轮初值、循环体当前值、更新值一直追到退出结果。</li>
+<li><strong>排除循环自己的归纳量</strong>：<code>i</code>、<code>iv</code> 这类控制迭代次数的变量通常映射到 <code>scf.for</code> 的 <code>%iv</code>，由上下界和步长管理，不列入普通 <code>iter_args</code>。</li>
+<li><strong>排除每轮临时量和循环不变量</strong>：每轮重算的 <code>temp</code> 不携带；外部固定的 <code>limit</code> 或常量可直接引用，不携带。</li>
+<li><strong>检查条件更新和退出使用</strong>：如果只在某分支更新，未更新分支通常把旧状态原样传出；如果循环后要用最终状态，确认它对应 <code>scf.for</code> 的 Result。</li>
+</ol>
+<p>如果输入已经是 <strong>CF/CFG 形式</strong>，先找到回边和循环头 Block：循环头 Block 参数中，若有参数从 entry/preheader 接收初值，又从循环体回边接收更新值，这个参数通常就是循环携带状态；回边 <code>cf.br</code> 的对应 Operand 就是下一轮更新值。归纳变量也可能以 Block 参数表示，但要结合比较、递增和退出条件识别，再决定高层重建时由 <code>scf.for</code> 的 <code>%iv</code> 表示还是作为普通状态携带。</p>
+<p>可用一张表做第一次人工扫描：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>源码变量</th>
+<th>循环前初值</th>
+<th>循环体是否读取</th>
+<th>循环体是否更新</th>
+<th>更新值是否流向下一轮</th>
+<th>退出后是否使用</th>
+<th>初步归类</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>i</code></td>
+<td><code>0</code></td>
+<td>用作边界/索引</td>
+<td><code>i++</code></td>
+<td>是</td>
+<td>通常不作为最终状态</td>
+<td>归纳变量，映射 <code>%iv</code></td>
+</tr>
+<tr>
+<td><code>sum</code></td>
+<td><code>0</code></td>
+<td>是</td>
+<td><code>sum += i</code></td>
+<td>是</td>
+<td>可能返回</td>
+<td><code>iter_args</code></td>
+</tr>
+<tr>
+<td><code>temp</code></td>
+<td>无，循环内定义</td>
+<td>当轮读取</td>
+<td>每轮重算</td>
+<td>否</td>
+<td>否</td>
+<td>循环体临时值</td>
+</tr>
+<tr>
+<td><code>limit</code></td>
+<td>循环外定义</td>
+<td>是</td>
+<td>否</td>
+<td>不适用</td>
+<td>可能继续使用</td>
+<td>循环不变量，直接引用</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="从普通源码映射到-iter_args">从普通源码映射到 <code>iter_args</code></h3>
+<p>以下是函数体映射片段，省略常量定义，突出变量对应关系；它不是可独立运行的完整模块。</p>
+<pre><code class="language-c">int sum = 0;
+for (int i = 0; i &lt; 5; ++i) {
+  int temp = 2 * i;
+  sum = sum + temp;
+}
+return sum;
+</code></pre>
+<p>分析：<code>i</code> 只负责计数，映射为 <code>%iv</code>；<code>temp</code> 每轮根据当前 <code>%iv</code> 重新产生，不需要跨轮传递；<code>sum</code> 的初值是 <code>0</code>，每轮先读取旧 sum 再产生新 sum，新值要被下一轮读取，退出后还要返回，因此是一个 <code>iter_args</code>，并对应一个循环结果。</p>
+<pre><code class="language-mlir">%sum_final = scf.for %iv = %c0 to %c5 step %c1
+    iter_args(%sum_iter = %c0_i32) -&gt; (i32) {
+  %iv_i32 = arith.index_cast %iv : index to i32
+  %temp = arith.muli %iv_i32, %two_i32 : i32
+  %sum_next = arith.addi %sum_iter, %temp : i32
+  scf.yield %sum_next : i32
+}
+return %sum_final : i32
+</code></pre>
+<p>实际代码还要先确认 <code>%c0/%c5/%c1</code> 的 Type 为 <code>index</code>，<code>%c0_i32/%two_i32</code> 的 Type 为 <code>i32</code>。这个映射示意循环状态，不是本地运行过的验证结果。</p>
+<h3 id="需要留意的边界情况">需要留意的边界情况</h3>
+<ul>
+<li><strong>条件更新</strong>：例如只在 <code>if candidate &gt; best</code> 时更新 <code>best</code>。下一轮仍需 <code>best</code>，所以它要携带；<code>scf.if</code> 的两个分支分别 yield 新值或旧值，再由 <code>scf.for</code> yield。</li>
+<li><strong>仅在退出后使用</strong>：如果循环末尾算出的值只在退出后使用、不会反馈到下一轮，它不一定是 loop-carried；可以是循环结果，但要看它是否依赖循环执行路径和 IR 结构。</li>
+<li><strong>内存写入</strong>：<code>memref</code> 元素通过内存副作用更新，通常不把整个 memref 当作 <code>iter_args</code>；如果更新的是 immutable tensor SSA 值，且新 tensor 要进入下一轮，则可能需要循环携带。</li>
+<li><strong>零次迭代</strong>：检查循环结果在边界不满足、循环体一次也未执行时应是什么。loop-carried result 会保留其初值，这常能揭露初始化遗漏。</li>
+<li><strong>死变量</strong>：循环体更新了变量，不代表一定要携带；若它的新值既不反馈到下一轮，也不被循环外观察，优化后可能不需要保留。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="4-scfwhile-与循环携带值">4. <code>scf.while</code> 与循环携带值</h2>
+<p><code>scf.while</code> 用于条件在循环中持续判断的循环。它有“before”和“after”两个 Region：before Region 计算是否继续，并用 <code>scf.condition</code> 选择进入循环体还是结束；after Region 执行循环体，再用 <code>scf.yield</code> 把新状态传回 before Region。</p>
+<p>可以这样对照：</p>
+<ul>
+<li><code>scf.for</code>：循环边界直接写在 Operation 上，适合计数/范围循环。</li>
+<li><code>scf.while</code>：条件需要在循环过程中计算，适合一般 while/do-while 形状。</li>
+</ul>
+<p>两者都通过 Region 参数和结果传递跨迭代状态，不靠给 SSA 名称重复赋值。</p>
+</section>
+<section class="chapter">
+<h2 id="5-显式-cfgblock边与-cf-终结操作">5. 显式 CFG：Block、边与 <code>cf</code> 终结操作</h2>
+<p>结构化 if 可用 CFG 思路展开成 entry、then、else、join 等 Block。每个 Block 以终结操作结束：</p>
+<ul>
+<li><code>cf.br</code>：无条件跳转到目标 Block。</li>
+<li><code>cf.cond_br</code>：根据 <code>i1</code> 条件跳到两个目标之一。</li>
+<li><code>func.return</code>：离开函数并返回值。</li>
+</ul>
+<p>MLIR 用<strong>目标 Block 参数</strong>传递控制流合流处的值，语义上承担了传统 SSA 中 PHI 节点的一类作用：</p>
+<pre><code class="language-mlir">func.func @choose(%cond: i1) -&gt; i32 {
+  cf.cond_br %cond, ^then, ^else
+
+^then:
+  %seven = arith.constant 7 : i32
+  cf.br ^join(%seven : i32)
+
+^else:
+  %nine = arith.constant 9 : i32
+  cf.br ^join(%nine : i32)
+
+^join(%chosen: i32):
+  return %chosen : i32
+}
+</code></pre>
+<p><code>cf.br</code> 传给目标的 Operand 数量和 Type 必须匹配目标 Block 参数。对于 <code>cf.cond_br</code>，真、假两个目标分别核对其参数。CFG 中的值是否能在目标位置使用，还需满足 SSA 支配规则。</p>
+</section>
+<section class="chapter">
+<h2 id="6-scf-与-cf-的对应关系">6. SCF 与 CF 的对应关系</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>SCF 概念</th>
+<th>CF 展开后的常见结构</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>then/else Region</td>
+<td>分离的基本块及条件跳转</td>
+</tr>
+<tr>
+<td>循环头和循环体</td>
+<td>多个 Block 与回边</td>
+</tr>
+<tr>
+<td><code>scf.yield</code> / 循环携带值</td>
+<td>跳转目标参数与 branch operands</td>
+</tr>
+<tr>
+<td><code>scf.if</code> / <code>scf.for</code> Operation</td>
+<td>CFG 里显式的条件边、回边和合流点</td>
+</tr>
+</tbody>
+</table></div>
+<p>SCF 保留“这是条件分支/范围循环”的结构信息，更便于高层分析和变换。CF 把路径表示得更明确，适合后续 CFG 分析和低层转换。lowering 不是把文本换个名字；它必须正确建立块、边、终结操作和跨边值传递。</p>
+</section>
+<section class="chapter">
+<h2 id="7-如何判断练习完成到哪一层">7. 如何判断练习完成到哪一层</h2>
+<ol>
+<li><strong>结构验证</strong>：IR 解析和 verifier 接受，说明形式及已实现约束成立。</li>
+<li><strong>变换检查</strong>：SCF-to-CF 后能看到预期的 Block 和边。</li>
+<li><strong>数值执行</strong>：程序真实运行并观察返回值，例如 <code>10</code>。</li>
+<li><strong>性能测量</strong>：有明确基线、正确性检查和重复测量后再比较。</li>
+</ol>
+<p>这四层不能互相替代。后续已用 Homebrew LLVM 22.1.8 的 <code>mlir-opt --verify-each --convert-scf-to-cf</code> 验证并 lowering 本讲求和循环；输出出现循环头 Block 参数和回边。累加表的结果 <code>10</code> 仍是手工推演，没有真实运行函数。</p>
+</section>
+<section class="chapter">
+<h2 id="本讲官方资料">本讲官方资料</h2>
+<ul>
+<li><a href="https://mlir.llvm.org/docs/Dialects/SCFDialect/">SCF Dialect</a></li>
+<li><a href="https://mlir.llvm.org/docs/Dialects/ControlFlowDialect/">ControlFlow Dialect</a></li>
+<li><a href="https://mlir.llvm.org/docs/Passes/#convert-scf-to-cf">MLIR Passes：<code>-convert-scf-to-cf</code></a></li>
+<li><a href="https://mlir.llvm.org/docs/LangRef/">MLIR Language Reference：控制流与 Region</a></li>
+</ul>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

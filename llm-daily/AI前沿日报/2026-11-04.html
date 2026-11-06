@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-11-04</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a></p>
+    <div class="eyebrow">AI 前沿日报 · 历史阅读</div>
+    <h1>AI 前沿日报｜2026-11-04</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#今日总览">今日总览</a></li>
+      <li><a href="#业界进展">业界进展</a></li>
+      <li><a href="#系统与编译器进展">系统与编译器进展</a></li>
+      <li><a href="#github-高价值项目洞察">GitHub 高价值项目洞察</a></li>
+      <li><a href="#科研进展">科研进展</a></li>
+      <li><a href="#本期最值得关注">本期最值得关注</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p id="part-13" class="part-label">Part 1/3</p>
+</section>
+<section class="chapter">
+<h2 id="今日总览">今日总览</h2>
+<ul>
+<li><strong>优先学习：Hugging Face MIC 的模型兼容性测试。</strong> 将真实用户调用、固定的小模型资产和人工审核的输出基线绑定，能够检查“运行成功但结果已错”的回归；其已公开的漏检记录，比单看覆盖模型数量更有参考价值。</li>
+<li><strong>系统重点：NVIDIA Attribution 与 Recovery。</strong> 将故障证据、诊断结论、恢复建议和调度动作分层，适合学习分布式训练的恢复控制面；公开 Recovery 仍处实验阶段，默认先观察动作。</li>
+<li><strong>推理工程：SGLang 0.5.23。</strong> 新稳定版包含 prefill 自动调优修正、实验性持久化 kernel 和按需装入专家权重。三者改变的瓶颈、默认状态与支持范围不同，需要分别判断。</li>
+<li><strong>值得补读：OpenAI Pando 与 Claude message threads。</strong> 前者重构高并发 Git 的存储和一致性边界，后者减少长会话历史的重复上传；两项都保留了客户端与既有工作流的重要责任。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="业界进展">业界进展</h2>
+<h3 id="pando让不同分支的并发写入脱离整个仓库的串行瓶颈">Pando：让不同分支的并发写入脱离整个仓库的串行瓶颈</h3>
+<p><strong>质量 A｜重要性高｜Personal Utility：高｜建议：立即学习（1～3 小时）。</strong> OpenAI 11 月 2 日的<a href="https://openai.com/index/scaling-git-at-openai/">架构文章</a>介绍 Pando，已用于其全部 monorepo。Agent 和 CI 不断创建工作副本、写入不同分支，使传统仓库级协调和重复 pack 计算成为瓶颈。这里最值得学的是如何利用 Git 对象不可变、分支引用可变的差异，缩小同步事务的工作量。</p>
+<p>Pando 把 pack 放入对象存储，将引用版本、pack 依赖和后台整理意图放入元数据。上传过程中完成对象验证，提交时只做有界的元数据事务；不同引用的写入可独立推进。同一引用提供可串行化语义，跨引用提供因果一致性，<strong>并不承诺整个仓库所有分支的全局瞬时快照</strong>。依赖信息让后续 fetch 能取回该引用所需的对象。</p>
+<p>读取路径将对象组织为可复用的 pack 集合，通过 <code>packfile-uri</code> 让客户端并行下载；后台分层整理减少历史区间规划成本。默认只向写入者公布 trunk 基线，可以控制依赖集合，却会让部分未合入的历史被重复上传。这是用可控带宽换取更简单的依赖和并发路径，并非所有 Git 工作负载都能无成本获益。作者报告内部 push 延迟中位数下降约 80%；该数字属于其仓库与流量条件，不能直接用于普通项目容量规划。</p>
+<p>迁移同样有参考价值：以代理承接原有读写，逐步接入客户端能力，并保留开发者的既有工作流。服务端实现未开放；<a href="https://github.com/openai/git">公开 Git 客户端分支</a>也不等于可部署的 Pando。建议按“push 事务 → 引用依赖 → fetch 规划 → 迁移代理”阅读，画出同一分支冲突、跨分支因果依赖和后台整理失败时分别由哪层负责；这套拆分适合迁移到模型资产、构建缓存等不可变数据加可变元数据的系统设计。</p>
+<h3 id="claude-message-threads减少历史上传应用仍需保存完整会话">Claude message threads：减少历史上传，应用仍需保存完整会话</h3>
+<p><strong>质量 B｜重要性高｜Personal Utility：高｜建议：了解即可（5～20 分钟）。</strong> Claude 11 月 2 日的<a href="https://claude.com/resources/articles/message-threads">产品说明</a>开放 message threads beta：首次发送完整历史，随后通过上一响应 ID 只上传新增消息。作者称，在 50 万～100 万 token 的长会话中，首 token 延迟中位数降低约 35%；这是指定长度下的作者测量。</p>
+<p>工程收益主要来自减少请求传输。<strong>模型仍读取完整会话，token 用量不会因此自动减少，prompt caching 也需另行配置。</strong> 服务端仅作短暂、尽力保存：空闲 5 分钟后过期，最后使用后至多 1 小时删除；应用自己的历史副本仍是事实来源。遇到明确的 <code>thread_not_found</code>，应使用完整历史重新创建。<a href="https://platform.claude.com/docs/en/build-with-claude/message-threads">API 文档</a>。</p>
+<p>接入时要同时处理 append-only 约束、固定请求参数及流式响应结束时机：每个响应 ID 只能继续一次，改 system／tools 或模型等固定字段需要重新创建；SDK helper 的历史仅在内存中，不承担跨进程持久化。建议先检查既有会话存储和重放路径，再评估上传带宽与 TTFT。重放 API 历史时，已完成的外部工具动作仍应由应用识别，避免将恢复请求误当成重新执行整段业务流程。</p>
+<p id="part-23" class="part-label">Part 2/3</p>
+</section>
+<section class="chapter">
+<h2 id="系统与编译器进展">系统与编译器进展</h2>
+<h3 id="sglang-0523区分自动调优修正实验-kernel-与专家分页">SGLang 0.5.23：区分自动调优修正、实验 kernel 与专家分页</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility：高｜建议：立即学习（1～3 小时）。</strong> <a href="https://github.com/sgl-project/sglang/releases/tag/v0.5.23">0.5.23 稳定版</a>于北京时间 11 月 3 日发布。相对 0.5.22，它将一批此前已合并的推理优化和容量扩展纳入新版本；不能把每个 PR 都理解为今日首次出现，也不能将不同硬件、负载的最佳数字相乘。</p>
+<p><strong>第一项是修正已有自动调优覆盖范围。</strong> FlashInfer CUTLASS MoE 的启动调优原先偏向 decode 尺寸，prefill 遇到大 token 批次时未必选到合适配置。<a href="https://github.com/sgl-project/sglang/pull/43363">PR #43363</a>让调优范围跟随 prefill 容量，并设置上限；PD decode 保留自身的小批次路径。它沿用已有调优机制，不要求换一套计算内核。作者在 H200、8K 输入的七个模型上报告 TTFT 降低约 30%～58%，同时给出 GSM8K 对照；代价包含启动调优工作，结果也不等于逐位输出一致或所有请求长度均改善。实际评估应将冷启动、预热和稳定服务分开。</p>
+<p><strong>第二项是可选的持久化 kernel。</strong> <a href="https://github.com/sgl-project/sgl-nvidia-mega">NVIDIA megakernel</a>与 <a href="https://github.com/sgl-project/sgl-amd-mono">AMD monokernel</a>面向明确的模型、设备和执行形状，仍属实验路径。其单用户 decode 加速不代表高并发吞吐；不支持的执行阶段保留标准路径，不能把版本支持插件写成默认全量启用。适合关注 kernel launch／同步开销的学习者，暂不宜只凭单用户数字替换已有服务配置。</p>
+<p><strong>第三项是 Paged Experts，解决容量而非免费消除数据搬运。</strong> 专家权重保存在 pinned host memory，GPU 每层只保留 K 个专家槽；缺失专家装入后仍由 GPU 计算。多个 wave 的结果保持原路由与归并语义，避免把它混同 CPU 专家计算。<a href="https://github.com/sgl-project/sglang/blob/v0.5.23/docs/docs/advanced_features/paged_experts.mdx">该版本文档</a>明确：默认关闭，当前限定单 GPU，拒绝推测解码与多种并行配置；K 越大，专家搬运越少，但留给 KV cache 的显存越小。Decode graph 的批量范围也受 K 与 top-k 约束。</p>
+<p>正确性条件同样需要保留：在文档指定的确定性设置下，部分非量化／FP8／INT8 路径可逐位对齐；Marlin 路径则受批形状与归约噪声影响，不能统一宣称逐位相同。建议先读支持矩阵，再分别记录专家命中／搬运量、KV 容量、TTFT、TPOT 和吞吐，最后检查目标任务质量。对当前学习而言，自动调优覆盖范围最容易迁移；专家分页更适合有明确显存约束时深入实践。</p>
+<h3 id="aicr-rubin-preview把硬件就绪写成可检查的版本组合与验证范围">AICR Rubin Preview：把硬件就绪写成可检查的版本组合与验证范围</h3>
+<p><strong>质量 A｜重要性中｜证据 M1｜Personal Utility：高｜建议：了解即可（5～20 分钟）。</strong> NVIDIA 的<a href="https://developer.nvidia.com/blog/making-kubernetes-ai-ready-for-nvidia-vera-rubin-on-day-one/">技术说明</a>与 <a href="https://github.com/NVIDIA/aicr">AICR</a>提供 Rubin 的 Kubernetes 参考部署。当前为 Preview，价值在于把主机驱动、64K page 内核、容器运行时、GPU Operator 与 DRA 的关系写成配套配置。</p>
+<p>参考路径使用 Ubuntu 26.04 arm64、Kubernetes 至少 1.34.1、containerd 2.1；主机安装驱动，GPU Operator 不重复管理驱动。DRA ComputeDomains／IMEX 与整卡 device plugin 分工明确，主机服务和 Operator 对同一资源的所有权不能重叠。文中测试过的驱动版本不等于官方最低支持版本。</p>
+<p>验证结论也有边界：已有部署一致性检查及跨节点 NVLink NCCL 测试，但 ConnectX-9 RDMA 数据面和 MIG 不在本次验证范围，不能据此推导完整训练或推理性能。现在值得学的是“精确配置组合＋每一层的验收条件”；有对应硬件前无需照搬安装，先检查失败属于主机、设备发现、资源分配还是通信路径，会更有帮助。</p>
+</section>
+<section class="chapter">
+<h2 id="github-高价值项目洞察">GitHub 高价值项目洞察</h2>
+<h3 id="nvidia-attribution--recovery让诊断证据与恢复动作分别可审查">NVIDIA Attribution ＋ Recovery：让诊断证据与恢复动作分别可审查</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility：高｜建议：深入学习（半天～2 天）。</strong> NVIDIA 新发布的<a href="https://developer.nvidia.com/blog/diagnose-distributed-ai-workload-failures-with-nvidia-attribution/">归因说明</a>和<a href="https://developer.nvidia.com/blog/keep-distributed-training-running-with-automated-workload-recovery/">恢复说明</a>对应两个 Apache-2.0 项目：<a href="https://github.com/dsx-ai-factory/attribution">Attribution</a>处理证据和诊断，<a href="https://github.com/dsx-ai-factory/NVIDIA-Recovery">Recovery</a>负责恢复控制。两者最有价值的增量，是把“发现异常”到“允许重试”的中间判断显式保存下来。</p>
+<p><strong>归因以一次 workload attempt 为范围。</strong> 节点集合、执行时间窗、日志和指标先转为 observations，再经提取、过滤和规则细化形成结论。一个节点的 NVLink 错误可能比其他 rank 的 NCCL 超时更接近故障源，后者可被降为关联证据并保留；规则冲突或数据缺失时，结论仍有限定。Blueprint 的<a href="https://github.com/dsx-ai-factory/attribution/blob/main/blueprint/src/attribution_blueprint/result.py">结果结构与实现</a>分别记录 connector／ingestion 状态和 <code>complete / partial / none</code>，避免把“没有采到异常”直接解释为“没有异常”。这类规则诊断并非普遍的因果证明。</p>
+<p><strong>恢复先持久化 Advice，再由调度集成执行。</strong> Controller 根据当前调度器状态继续未完成动作，处理重试、节点排除和动作幂等；应用依旧使用自己的 checkpoint 恢复逻辑。重建 allocation、恢复训练进度和训练完成是三个不同里程碑。重试预算以及长时间没有新 checkpoint 的停止条件，决定自动重试何时应该结束。与将异常检测直接绑定 kill／requeue 相比，这种分层更便于复查错误归因及重复动作。</p>
+<p>默认配置尤其值得读：<a href="https://github.com/dsx-ai-factory/NVIDIA-Recovery/blob/main/deploy/helm/slurm-advisor-controller/values.yaml">控制器 values</a>默认观察、动作确认开关关闭，controller 为单副本。可提前 requeue 的选项默认关闭，因为它会跳过正常重试／checkpoint 停止判断。Straggler 恢复也需显式启用，不能把吞吐波动自动解释为坏节点。</p>
+<p><strong>开源交付成熟度低于作者内部使用历史。</strong> 当前 Recovery README 明确写为 experimental、尚不适合生产，只支持 Slurm 及通过 Slinky 的 Slurm-on-Kubernetes；Kubernetes-native 恢复仍未实现，镜像需由操作者构建。文章给出的平均约 94 秒止于自动恢复动作完成，不能写成训练恢复产出所需的平均时间；文中的客户采用引述也不等于独立复现。</p>
+<p>还有一处需实际核对的接口边界：Attribution 公共仓库已可读取，但 Recovery 的<a href="https://github.com/dsx-ai-factory/NVIDIA-Recovery/blob/main/docs/public-api/optional-attribution.md">配套文档</a>仍保留 provider 来源受限的说明，并要求固定 commit、origin、干净状态和生成客户端匹配。源码获取失败不会自动切成 OFF；显式 OFF 会移除 provider、不给归因结果，其演示不能证明完整归因闭环已通过。部署前应以固定版本的接口和 qualification 为准，不能仅凭两个仓库都公开就假设可直接拼装。</p>
+<p>建议先用公开样例阅读归因输入与结果，人工推演“数据缺失、规则冲突、controller 重启、重复 Advice、没有新 checkpoint”五种情况，再看恢复策略与调度器接口。当前最值得投入的是证据完整性、持久决策和受控动作的设计；生产采用还需自身负载下的误报、停止条件、版本配套与恢复后进度验证。</p>
+<h3 id="hugging-face-mic用固定小模型检查真实调用是否仍然正确">Hugging Face MIC：用固定小模型检查真实调用是否仍然正确</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility：高｜建议：深入学习（半天～2 天）。</strong> Hugging Face 11 月 3 日的<a href="https://huggingface.co/blog/transformers-mic">技术文章</a>与 <a href="https://github.com/huggingface/transformers-mic">transformers-mic</a>提出 Model Integration Contract。它针对一个常见缺口：小型随机配置的单元测试可能通过，真实 checkpoint 的 processor、默认 generation config 或特定 attention 路径已经出错；完整模型集成测试又太昂贵，无法在每个 PR 全跑。</p>
+<p>MIC 将三部分绑定：<strong>固定 fixture、用户真正使用的调用、经人工审核的行为基线。</strong> Fixture 缩小真实架构，但保留相关层类型、processor／tokenizer 文件和原始 dtype；契约调用公开 API，检查生成结果、数值输出，以及适用时的训练梯度／更新，而非仅验证没有抛异常。共享 fleet 固定资产 revision，各框架维护自己的预期。<a href="https://github.com/huggingface/transformers-mic/blob/main/docs/standard.md">标准说明</a>。</p>
+<p>实现中有两个可直接借鉴的约束。<a href="https://github.com/huggingface/transformers-mic/blob/main/example/run.py">Runner</a>核对 fixture 文件 hash，不匹配是错误；<code>--record</code> 只生成 candidate baseline，并先检查缺失／非有限输出与独立进程重跑稳定性，不直接覆盖已批准基线。这样，依赖升级导致的真实行为变化不会因为“重新录一遍答案”而被自动接受。平台与 dtype 的容差也分别维护，不能用一个宽松阈值掩盖所有差异。</p>
+<p><strong>证据表明，调用覆盖比模型名单更关键。</strong> UMT5 的历史 SDPA 因果性回归能够被对应契约检出，而 eager 路径不能替代这个检查。作者最初五个月的回放中仅捕获 1 个问题、漏掉 4 个，另有 1 次误报；补入缺失调用后能回溯捕获这五个问题。这支持按真实失败路径设计契约，但仍是针对已知问题的回溯改进，不能视为对未来问题的召回率。Whisper assisted decoding 仍有漏检记录。<a href="https://github.com/huggingface/transformers-mic/blob/main/docs/evidence.md">检测结果与限制</a>。</p>
+<p>成本收益也需要分开看：小 fixture 明显减少下载和权重占用，但小模型本身已缓存时，进程导入可能占主要时间，多契约共用进程才更有效。当前 CI 为 report-only；6 个 control contracts 与 180 个 prototype contracts 不代表 186 个已完成审核的兼容性保证。完整集成测试仍保留，尚不能由缩小模型普遍替代。</p>
+<p>建议从自己熟悉的一个模型入手，依次读 manifest、真实 usage、平台基线和一个历史失败案例，回答“这个 fixture 是否执行了原来的错误路径，断言是否真能区分好坏”。先增加小而有辨别力的测试，再决定哪些完整测试可减少。Agent 可以帮助起草调用和候选结果，批准行为变化仍需人审；这套方法对编译器、推理后端和模型库的版本升级都很有迁移价值。</p>
+<p id="part-33" class="part-label">Part 3/3</p>
+</section>
+<section class="chapter">
+<h2 id="科研进展">科研进展</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<section class="chapter">
+<h2 id="本期最值得关注">本期最值得关注</h2>
+<ol>
+<li><strong>MIC：最适合转化为自己的工程实践。</strong> 花半天读一个完整契约和回归回放，重点看固定资产、真实调用及基线审批能否构成可信反馈，而不是先追求覆盖模型数量。</li>
+<li><strong>Attribution／Recovery：最值得建立系统设计框架。</strong> 从一次失败的 attempt 出发，分别检查证据完整性、诊断、持久建议、调度动作与恢复后进度。先理解闭环的边界，再判断是否适合接入自己的集群。</li>
+</ol>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

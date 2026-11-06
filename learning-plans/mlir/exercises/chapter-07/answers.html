@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 07 章答题表：SCF 与 CF</title>
+  <link rel="stylesheet" href="../../../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../../../README.md">仓库首页</a> · <a href="../../README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 07 章答题表：SCF 与 CF</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#练习一条件选择">练习一：条件选择</a></li>
+      <li><a href="#练习二循环求和">练习二：循环求和</a></li>
+      <li><a href="#自我检查">自我检查</a></li>
+      <li><a href="#检查记录2026-10-09">检查记录（2026-10-09）</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>请编辑答案栏写关键词和观察结果。代码请直接改同目录的两个 <code>.mlir</code> 起始文件。</p>
+</section>
+<section class="chapter">
+<h2 id="练习一条件选择">练习一：条件选择</h2>
+<p>目标：<code>%cond</code> 为真返回 7，为假返回 9。</p>
+<ul>
+<li>then 分支 yield 的值和类型：<code>%seven : i32</code></li>
+<li>else 分支 yield 的值和类型：<code>%nine : i32</code></li>
+<li>两个分支值如何成为函数外可用的 <code>%chosen</code>：被选择分支的 <code>scf.yield</code> 把值交给父 <code>scf.if</code>，其 Result 为 <code>%chosen : i32</code></li>
+<li><code>mlir-opt --verify-each</code> 结果：通过，退出码 0</li>
+<li>验收层级：结构验证已完成；未做变换检查或数值执行</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="练习二循环求和">练习二：循环求和</h2>
+<p>目标：计算 <code>0 + 1 + 2 + 3 + 4</code>，使用循环携带值。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th style="text-align:right"><code>%iv</code></th>
+<th style="text-align:right">本轮 <code>%sum_it</code></th>
+<th style="text-align:right">本轮更新值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">6</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">6</td>
+<td style="text-align:right">10</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>%iv</code> 的类型及其转换：<code>index</code>，通过 <code>arith.index_cast</code> 转为 <code>i32</code></li>
+<li><code>iter_args</code> 初值、循环体参数、yield 值、最终 Result 的对应关系：<code>%sum_init</code> → <code>%sum_it</code> → <code>%sum_next</code> → <code>%sum</code></li>
+<li>手工推演结果：10</li>
+<li><code>mlir-opt --verify-each</code> 结果：通过，退出码 0</li>
+<li><code>--convert-scf-to-cf</code> 后看到的循环头参数/回边传值：循环头 <code>^bb1</code> 参数 <code>%0: index</code>（归纳变量）、<code>%1: i32</code>（累加状态）；前驱传入 <code>%c0</code> 与 <code>%c0_i32</code>；回边传入更新后的 <code>%5: index</code> 与 <code>%4: i32</code>；退出块返回 <code>%1</code></li>
+<li>数值执行：将 SCF/Arith/CF/Func lowering 到 LLVM dialect 后，由 <code>mlir-runner -e=sum_five --entry-point-result=i32</code> 执行，输出 <code>10</code></li>
+<li>已完成层级：结构验证、SCF-to-CF 变换、数值执行</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="自我检查">自我检查</h2>
+<ul>
+<li>为什么 <code>%iv</code> 不放进这次练习的 <code>iter_args</code>？是循环变量，不属于<code>iter_args</code></li>
+<li>如果循环零次执行，最终累加值应是什么？0</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="检查记录2026-10-09">检查记录（2026-10-09）</h2>
+<ul>
+<li>
+<p>练习一：结构验证通过（<code>mlir-opt --verify-each</code>，退出码 0）。未实际运行带输入参数的函数，所以只完成结构验证，没有分别执行两个分支。</p>
+</li>
+<li>
+<p>练习二：首次工具解析曾因语法错误失败，现已修正。<code>mlir-opt --verify-each</code>、<code>--convert-scf-to-cf</code> 和 <code>mlir-runner</code> 数值执行均完成。</p>
+</li>
+<li>
+<p>语法应为 <code>iter_args(%sum_it = %sum_init) -&gt; (i32) {</code>：初值绑定里不写 <code>: i32</code>，结果类型列在 <code>-&gt; (i32)</code>。</p>
+</li>
+<li>
+<p>算术行的两个 Operand 之间需逗号：<code>arith.addi %sum_it, %iv_i32 : i32</code>。</p>
+</li>
+<li>
+<p><code>%iv</code> 的类型与转换应完整写成：<code>index</code>，通过 <code>arith.index_cast</code> 转为 <code>i32</code>。</p>
+</li>
+<li>
+<p>数值执行命令：</p>
+<pre><code class="language-sh">zsh -lc 'mlir-opt learning-plans/mlir/exercises/chapter-07/02_sum.mlir --convert-scf-to-cf --convert-arith-to-llvm --convert-cf-to-llvm --convert-func-to-llvm --reconcile-unrealized-casts -o /private/tmp/mlir_ch07_sum_llvm.mlir'
+zsh -lc 'mlir-runner /private/tmp/mlir_ch07_sum_llvm.mlir -e=sum_five --entry-point-result=i32'
+</code></pre>
+<p>输出：<code>10</code>。因此练习二完成结构验证、SCF-to-CF 变换和真实数值执行。</p>
+</li>
+</ul>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

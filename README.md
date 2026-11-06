@@ -16,32 +16,34 @@
 
 ### 2026
 
-- [2026-08](2026/08.md)
-- [2026-09](2026/09.md)
-- [2026-10](2026/10.md)
+- [2026-08](2026/08.html)
+- [2026-09](2026/09.html)
+- [2026-10](2026/10.html)
 
 ## Topic Notes
 
-- [C++ Memory Model](topics/cpp-memory-model.md)
-- [C++ Language](topics/cpp-language.md)
-- [Logic Synthesis](topics/logic-synthesis.md)
-- [Compiler & LLVM](topics/compiler-llvm.md)
-- [EDA](topics/eda.md)
-- [Control-Flow Integrity](topics/control-flow-integrity.md)
-- [LLM Systems](topics/llm-systems.md)
-- [Rust Lifetimes](topics/rust-lifetimes.md)
+- [C++ Memory Model](topics/cpp-memory-model.html)
+- [C++ Language](topics/cpp-language.html)
+- [Logic Synthesis](topics/logic-synthesis.html)
+- [Compiler & LLVM](topics/compiler-llvm.html)
+- [EDA](topics/eda.html)
+- [Control-Flow Integrity](topics/control-flow-integrity.html)
+- [LLM Systems](topics/llm-systems.html)
+- [Rust Lifetimes](topics/rust-lifetimes.html)
 
 ## Learning Plans
 
 - [学习专题目录与组织约定](learning-plans/README.md)
-- [MLIR：从零开始的学习计划、独立提示词与练习](learning-plans/mlir/README.md)
-- [Rust 生命周期：1–2 小时入门与练习](learning-plans/rust-lifetimes/README.md)
+- [MLIR：从零开始的学习计划、独立提示词与练习](learning-plans/mlir/README.html)
+- [Rust 生命周期：1–2 小时入门与练习](learning-plans/rust-lifetimes/README.html)
 - [C++ Proxy：使用现状、运行时多态、所有权与实现原理](learning-plans/cpp-proxy/README.html)
 
-## HTML 阅读试点
+## HTML 阅读入口
 
 - [C++ Proxy 专题](learning-plans/cpp-proxy/README.html)：讲义、源码导读、练习与复习卡。
 - [2026-10-23 AI 前沿日报](llm-daily/AI前沿日报/2026-10-23.html)：历史日报阅读样本。
+- [编译器开源候选仓库](research/compiler-open-source-projects.html)：研究调查与关联证据入口。
+- [ZGCM-1 论文分析](llm-daily/论文分析/ZGCM-1：完整训练链路、踩坑与复现成本.html)：训练链路、证据边界与复现成本。
 
 ## Recording Rule
 

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>C++ Language</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">主题笔记</div>
+    <h1>C++ Language</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#value-category">Value category</a></li>
+      <li><a href="#auto-和-decltype">auto 和 decltype</a></li>
+      <li><a href="#constructor">Constructor</a></li>
+      <li><a href="#template">Template</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<h2 id="value-category">Value category</h2>
+<p>lvalue: 有实体和地址，资源不允许转移。</p>
+<p>xvalue：有实体和地址，资源允许转移。</p>
+<p>prvalue: 值，没有实体和地址。</p>
+<p>glvalue, rvalue</p>
+</section>
+<section class="chapter">
+<h2 id="auto-和-decltype">auto 和 decltype</h2>
+<p>auto: 与<code>template&lt;typename T&gt;</code>中的匹配类似，是为了推断一个值的类型，区别在于auto可以推断成initialize_list类型。</p>
+<ol>
+<li>array/function 退化到pointer。</li>
+<li>去除最外层const/valetile, 内层的会保留。</li>
+<li>去除&amp;。</li>
+</ol>
+<p>最后剩下的类型。</p>
+<p>auto&amp;&amp; 会引用折叠，只有&amp;&amp; + &amp;&amp; -&gt; &amp;&amp;。</p>
+<p>decltype: 查原始定义的类型。</p>
+<ol>
+<li><code>decltype(var)</code> 直接在AST上查找var定义的类型，不做修改。</li>
+<li><code>decltype(expr)</code> 根据expr类型，lvalue -&gt; T&amp;, prvalue -&gt; T, xvalue -&gt; T&amp;&amp;。</li>
+</ol>
+<p>decltype(auto): 用<code>decltype(expr)</code>的方式推断auto。</p>
+</section>
+<section class="chapter">
+<h2 id="constructor">Constructor</h2>
+<ol>
+<li>3 rule：析构函数、拷贝构造函数、拷贝赋值函数，在c++11之前需要一起考虑。</li>
+<li>5 rule：c++11之后，析构函数、拷贝构造、拷贝赋值、移动构造、移动赋值一起考虑。用户定义了析构/拷贝构造/拷贝赋值，编译器不再自动提供移动构造/赋值，包括提供<code>=default</code>这种默认。注意移动构造添加noexcept，否则vector等可能为了异常安全，而选择在扩容等操作时，使用拷贝构造。</li>
+<li>0 rule：RAII管理，不写任何上述函数。</li>
+</ol>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>你声明</th>
+<th style="text-align:right">implicit default ctor</th>
+<th style="text-align:right">implicit copy ctor</th>
+<th style="text-align:right">implicit copy assign</th>
+<th style="text-align:right">implicit move ctor</th>
+<th style="text-align:right">implicit move assign</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通 ctor</td>
+<td style="text-align:right">❌</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+</tr>
+<tr>
+<td>default ctor</td>
+<td style="text-align:right">你已有</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+</tr>
+<tr>
+<td>copy ctor</td>
+<td style="text-align:right">❌</td>
+<td style="text-align:right">你已有</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">❌</td>
+<td style="text-align:right">❌</td>
+</tr>
+<tr>
+<td>copy assign</td>
+<td style="text-align:right">default ctor仍看有没有ctor</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">你已有</td>
+<td style="text-align:right">❌</td>
+<td style="text-align:right">❌</td>
+</tr>
+<tr>
+<td>move ctor</td>
+<td style="text-align:right">❌</td>
+<td style="text-align:right">deleted / 不可正常 copy</td>
+<td style="text-align:right">deleted/受影响</td>
+<td style="text-align:right">你已有</td>
+<td style="text-align:right">不自动生成</td>
+</tr>
+<tr>
+<td>move assign</td>
+<td style="text-align:right">default ctor规则独立</td>
+<td style="text-align:right">copy受影响</td>
+<td style="text-align:right">copy受影响</td>
+<td style="text-align:right">不自动生成</td>
+<td style="text-align:right">你已有</td>
+</tr>
+<tr>
+<td>destructor</td>
+<td style="text-align:right">default ctor仍可隐式</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">✅</td>
+<td style="text-align:right">❌</td>
+<td style="text-align:right">❌</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="template">Template</h2>
+<h3 id="基础知识">基础知识</h3>
+<ol>
+<li>类中的函数也只有使用才被实例化，不是实例化类的时候同时实例化所有函数。</li>
+<li>非类型参数，不能使用浮点数、class类型对象和内部链接对象（如string，后续展开）作为实参。</li>
+<li>依赖模板参数的名称前添加关键字typename。</li>
+</ol>
+<pre><code>template &lt;typename T&gt;
+class MyClass {
+    // 防止被解读为成员乘法
+    typename T::SubType * ptr;
+};
+</code></pre>
+<ol start="4">
+<li>一个模板本身可以作为模板参数，称之为模板的模板参数。</li>
+</ol>
+<pre><code>template &lt;typename T,
+// 注意使用template关键字
+          template &lt;typename ELEM,
+// 注意不能缺少模板参数，即使有默认实参
+                    typename ALLOC = std::allocator&lt;ELEM&gt;&gt;
+// 注意class关键字
+                     class CONT == std::deque&gt;
+class Stack{
+    CONT&lt;T&gt; elems;
+};
+</code></pre>
+<h3 id="adl-argument-dependent-lookup">ADL Argument-Dependent LookUp</h3>
+<p>对非限制名字的函数调用，根据实参类型，去所关联的class、namespace可以进行查找。</p>
+<p>模板类型参数 A::X 也会带入对应关联 namespace。</p>
+<pre><code>namespace A { struct X {}; }
+namespace B { template&lt;class T&gt; struct Box {}; }
+B::Box&lt;A::X&gt; b;
+foo(b);
+</code></pre>
+<p>如果普通 unqualified lookup 已经找到了某些类型的声明，ADL 会被抑制。例如找到：</p>
+<ul>
+<li>class member；</li>
+<li>block scope function；</li>
+<li>非 function/function template 的声明，例如变量。</li>
+</ul>
+<h3 id="two-phase-name-lookup">Two-phase name lookup</h3>
+<p>不依赖模板参数的名字，在定义阶段查；依赖模板参数的名字，部分查找推迟到实例化阶段。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>情况</th>
+<th>主要 lookup 时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通非模板名字</td>
+<td>出现位置</td>
+</tr>
+<tr>
+<td>模板里的 non-dependent name</td>
+<td>template definition</td>
+</tr>
+<tr>
+<td>dependent qualified name</td>
+<td>主要到 instantiation 才完整确定</td>
+</tr>
+<tr>
+<td>dependent function call 的普通 lookup</td>
+<td>definition context</td>
+</tr>
+<tr>
+<td>dependent function call 的 ADL</td>
+<td>可受 instantiation type 影响</td>
+</tr>
+<tr>
+<td><code>typename</code></td>
+<td>告诉 parser dependent name 是类型</td>
+</tr>
+<tr>
+<td><code>template</code></td>
+<td>告诉 parser dependent member/name 是模板</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="数组引用模板参数">数组引用模板参数</h3>
+<pre><code>template &lt;typename E, int N&gt;
+void f(E (&amp;)[N];
+</code></pre>
+<p>f 是一个函数模板，它的参数是“对一个长度为 N、元素类型为 E 的数组的引用”。</p>
+<p>这里给<code>&amp;</code>添加括号，是防止与E连接在一起变成引用的数组。</p>
+<h3 id="lambda-递归函数写法">Lambda 递归函数写法</h3>
+<h4 id="c23">C++23</h4>
+<pre><code>auto f = [&amp;](this auto&amp;&amp; self, arg) -&gt;void {
+	self.f(next_arg)
+}
+</code></pre>
+<h4 id="一般写法">一般写法</h4>
+<pre><code>auto f = [&amp;](f&amp;&amp; self, arg) -&gt; void {
+	self.f(next_arg);
+}
+
+f(f, a);
+</code></pre>
+<p>其中lambda的参数auto导致产生了generic lambda，可以认为等价为：</p>
+<pre><code>struct __Lambda {
+    template&lt;class T&gt;
+    void operator()(T&amp;&amp; self, int n) const {
+        if (n == 0)
+            return;
+        self(self, n - 1);
+    }
+};
+</code></pre>
+<p>在函数使用位置模板实例化，注意是函数模板，不是类模板。</p>
+<p>C++20 可以直接写：</p>
+<pre><code>auto f = []&lt;class T&gt;(T x) {
+    return x;
+};
+</code></pre>
+<h4 id="方便使用">方便使用</h4>
+<pre><code>std::function&lt;void(arg_type)&gt; f;
+
+auto f = \[&amp;](arg) -&gt; void {
+	f_impl.f(next_arg);
+}
+
+f(a);
+</code></pre>
+<p>std::function涉及 type erasure，可能有间接调用、额外存储，某些情况下还有堆分配，因此如果是性能敏感代码不应该使用。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

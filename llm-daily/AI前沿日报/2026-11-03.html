@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-11-03</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a></p>
+    <div class="eyebrow">AI 前沿日报 · 历史阅读</div>
+    <h1>AI 前沿日报｜2026-11-03</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#今日总览">今日总览</a></li>
+      <li><a href="#业界进展">业界进展</a></li>
+      <li><a href="#系统与编译器进展">系统与编译器进展</a></li>
+      <li><a href="#github-高价值项目洞察">GitHub 高价值项目洞察</a></li>
+      <li><a href="#科研进展">科研进展</a></li>
+      <li><a href="#本期最值得关注">本期最值得关注</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p id="part-13" class="part-label">Part 1/3</p>
+</section>
+<section class="chapter">
+<h2 id="今日总览">今日总览</h2>
+<ul>
+<li><strong>优先学习：Workload Map 的声明式工作负载描述。</strong> 将 Kubernetes 各框架的结构、实例与状态映射集中到可检查的定义，供 CLI、调度器和平台复用。核心 SDK、目录与测试已公开，外部平台也有明确采用记录；当前最有价值的是接入架构与语义验证方法。</li>
+<li><strong>值得了解：Cosmos 把多相机／LiDAR 仿真与部署路径写得更具体。</strong> 新技术说明提供公开 checkpoint 和参考输入的执行路径；仍需区分离线条件回放、交互式闭环，以及生成质量与真实策略有效性。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="业界进展">业界进展</h2>
+<h3 id="cosmos从生成演示推进到有输入契约的仿真接入">Cosmos：从生成演示推进到有输入契约的仿真接入</h3>
+<p><strong>质量 B｜重要性高｜证据 M1｜Personal Utility：中｜建议：了解即可（5～20 分钟）。</strong> NVIDIA 11 月 2 日的<a href="https://developer.nvidia.com/blog/build-world-models-for-interactive-simulation-with-nvidia-cosmos/">技术说明</a>将 Cosmos Framework、仿真模型与 NIM 部署串成了可追踪路径。相对泛泛的“世界模型能生成视频”，实际增量是公开参考场景、相机控制、checkpoint 布局、输出检查与服务配置。</p>
+<p>自动驾驶路径有两类不同计算方式：Transfer-Auto 双向去噪整段多视角视频，适合离线合成；Sim-Auto 使用固定四步采样和滚动 KV cache，按块生成后续观察。后者可接收不断更新的场景控制，形成交互路径，但文章中的预渲染 WSM 示例首先验证的是条件回放。多视角视频和 LiDAR 输出成功，并不能单独证明策略已经在实时反馈、真实物理动力学或分布外场景下得到可靠评价。<a href="https://github.com/NVIDIA/cosmos-framework/blob/main/docs/inference_auto.md">Transfer-Auto 文档</a>、<a href="https://github.com/NVIDIA/cosmos-framework/blob/main/docs/inference_sim_auto.md">Sim-Auto 文档</a>。</p>
+<p><strong>迁移成本集中在传感器契约。</strong> 发布模型针对参考相机布局优化；即使 camera ID 合法，自定义几何仍可能降低质量。WSM 重定向不会自动变换已有 RGB，条件图像必须和所选几何一致。参考联合生成使用 30 FPS 相机与 10 Hz LiDAR；改播放帧率不能修正模型对运动时间的理解。Sim-Auto 还要求 checkpoint 记录滚动历史设置，缺失时在加载前拒绝，而不是静默套用默认值。这些约束决定了“下载后能出图”与“适合自己的机器人／车载数据”之间还隔着多少工程工作。</p>
+<p>部署方面，NIM 区分低延迟与吞吐配置：吞吐模式要求多张兼容 GPU 与并发请求，不能在单卡命令里只改一个开关。文章的 H200 推测解码约 2～3 倍为作者指定配置测量，尚不足判断自有场景的质量、尾延迟和总成本。现阶段先读输入、输出和失败条件；有实际仿真任务时，再固定参考 checkpoint 与样例，通过跨相机／LiDAR 一致性及策略评价后考虑适配。<a href="https://github.com/NVIDIA/cosmos-framework">官方框架仓库</a>。</p>
+<p id="part-23" class="part-label">Part 2/3</p>
+</section>
+<section class="chapter">
+<h2 id="系统与编译器进展">系统与编译器进展</h2>
+<h3 id="workload-map把框架接入知识写成可复用的结构定义">Workload Map：把框架接入知识写成可复用的结构定义</h3>
+<p><strong>质量 A｜重要性高｜证据 M2（有限外部采用，非性能独立复现）｜Personal Utility：高｜建议：立即学习（1～3 小时）。</strong> NVIDIA 11 月 2 日的<a href="https://developer.nvidia.com/blog/support-new-ai-frameworks-faster-using-nvidia-workload-map/">技术文章</a>解释了 Workload Map 的统一接入路径。它此前名为 Karta，仓库已于 9 月迁移、改名，当前可见正式发行包括 10 月 21 日的 v0.3.0；这次值得读的是新展开的机制与验证路径，不能把文章日期当项目首次开源日期。<a href="https://github.com/dsx-ai-factory/workload-map">官方仓库</a>、<a href="https://github.com/dsx-ai-factory/workload-map/releases/tag/v0.3.0">v0.3.0</a>。</p>
+<h4 id="问题与核心变化">问题与核心变化</h4>
+<p>一个分布式任务常由根 CR、若干角色和多组 Pod 构成。JobSet、Ray、LeaderWorkerSet 各自表达副本、Pod 模板和运行状态。如果调度器、仪表盘、成本工具分别为每种 CRD 写解析器，同一框架知识会被多次编码，接入与修复也要随消费者分别发版。</p>
+<p>Workload Map 以 <strong>CRD 定义＋Go SDK</strong> 抽取这部分共同知识：描述根对象及子组件、所有者关系、实例标识、Pod 模板路径、副本计算和状态映射。消费者得到统一结构，再各自完成展示、管理或调度。例如一组 leader 和两组 worker，每个 Pod 申请四张 GPU，通过 JobSet 的 <code>replicas × parallelism</code> 还原三实例、十二张 GPU 的请求；仅按对象数或某个 <code>replicas</code> 字段相加容易算错。<a href="https://github.com/dsx-ai-factory/workload-map/blob/main/docs/catalog/jobset-x-k8s-io-jobset-v1alpha2.yaml">完整 JobSet 定义</a>。</p>
+<p>这里统一的是<strong>描述与解析</strong>。Gang admission 和放置决策仍由 KAI Scheduler 执行；其原生插件保持优先，Workload Map 为没有原生适配器的类型提供通用兜底。现有正常路径得以保留，新框架不必先修改每个消费者的专用代码。CLI 检查还可使用内置定义与现有 kubeconfig，不要求为了看一棵工作负载树先在集群安装整个服务。</p>
+<h4 id="证据覆盖到哪里">证据覆盖到哪里</h4>
+<p>仓库提供实际的结构提取、Pod 更新、状态读取和 jq 执行代码。校验器检查组件名唯一、所有者存在、所有权无环、Pod spec 描述互斥，以及多实例标识与选择器配套。jq runner 有超时和结果数量限制，并在逐实例写入时检查匹配路径与值的数量，说明实现已处理部分声明式解释器的错误边界。<a href="https://github.com/dsx-ai-factory/workload-map/blob/main/karta/sdk/pkg/api/runai/v1alpha1/validation.go">校验器</a>、<a href="https://github.com/dsx-ai-factory/workload-map/blob/main/karta/sdk/pkg/jq/execution/runner.go">执行器</a>。</p>
+<p>JobSet 测试覆盖 running、completed、failed、suspended 和 resumed；特别先测暂停再恢复，防止残留 Suspended 条件掩盖真实进展。这比只展示正常运行截图更有参考价值。本次是源码静态核验，未运行这些测试或真实集群。<a href="https://github.com/dsx-ai-factory/workload-map/blob/main/test/e2e/flows/jobset_test.go">生命周期测试</a>。</p>
+<p>外部证据也比单方面列客户名更具体：Elotl 的 Nova 文档明确说明，对多种自定义对象使用 Karta 解析资源需求并进行容量感知放置。它支持“外部团队确实采用了这层抽象”，但没有提供接入工时、调度成功率或集群利用率的独立对照；目前不宜宣称统一描述已带来确定的性能提升。<a href="https://docs.elotl.co/nova/Appendix/api-resources/">Nova 官方说明</a>。</p>
+<h4 id="边界与学习路径">边界与学习路径</h4>
+<p>声明式定义仍需承担 CRD 版本变化、字段缺失、状态滞后和实例选择的语义责任。语法可执行、结构无环，不代表资源合计和生命周期判断必然正确；例如“任一角色已 ready”可能足以表达 running，却不等于所有角色可协同服务。平台应按自己的 admission、计费或恢复语义判断是否采用这一状态。</p>
+<p>建议先用一小时对照 JobSet 清单、目录定义与 CLI 示例，手算副本和 GPU 请求，跟踪对象如何成为实例树；再用一小时阅读暂停／恢复测试和校验器，设计字段缺失、角色扩缩、失败后重试三个反例。若要接入自有框架，先把旧适配器的行为作为对照，验证资源合计、状态转换和变更范围一致，再让新定义承担接入。此处最可迁移的思想是：<strong>共用结构知识，保留消费者的决策职责，并把异常生命周期纳入契约验证。</strong></p>
+</section>
+<section class="chapter">
+<h2 id="github-高价值项目洞察">GitHub 高价值项目洞察</h2>
+<p>本窗口该部分无重要新增。</p>
+<p id="part-33" class="part-label">Part 3/3</p>
+</section>
+<section class="chapter">
+<h2 id="科研进展">科研进展</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<section class="chapter">
+<h2 id="本期最值得关注">本期最值得关注</h2>
+<p><strong>Workload Map。</strong> 优先投入 1～3 小时，沿“JobSet 原始对象 → 声明式定义 → SDK 抽取 → 生命周期测试 → 调度器消费”读完整条路径。学习目标是判断这种统一描述何时能降低适配维护成本，以及哪些语义仍必须由原有框架和调度器保障。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

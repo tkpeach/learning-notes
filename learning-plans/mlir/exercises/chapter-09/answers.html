@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 09 章集中练习：遍历、创建与验证 IR</title>
+  <link rel="stylesheet" href="../../../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../../../README.md">仓库首页</a> · <a href="../../README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 09 章集中练习：遍历、创建与验证 IR</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#开始前本机-api-速查">开始前：本机 API 速查</a></li>
+      <li><a href="#环境与构建">环境与构建</a></li>
+      <li><a href="#1-给陌生-ir-计数">1. 给陌生 IR 计数</a></li>
+      <li><a href="#2-用-builder-创建函数再迁移一次">2. 用 Builder 创建函数，再迁移一次</a></li>
+      <li><a href="#3-生命周期与修改边界">3. 生命周期与修改边界</a></li>
+      <li><a href="#4-结果分层">4. 结果分层</a></li>
+      <li><a href="#5-费曼复述用自己的话教回来">5. 费曼复述：用自己的话教回来</a></li>
+      <li><a href="#导师核对区">导师核对区</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>这次以改 C++ 代码和检查输出为主，不复述讲义段落。工程骨架在当前目录：<code>CMakeLists.txt</code>、<code>main.cpp</code>。先自己完成 TODO，再填下面的简要记录。</p>
+</section>
+<section class="chapter">
+<h2 id="开始前本机-api-速查">开始前：本机 API 速查</h2>
+<p>版本：LLVM/MLIR 22.1.8。下面是实现 TODO 所需的调用形态；它说明 API 如何使用，但不提供完整计数函数或完整函数体。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>任务</th>
+<th>用法形态</th>
+<th>声明/查找位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>遍历模块内 Operation</td>
+<td><code>module.walk([&amp;](mlir::Operation *op) { /* inspect */ });</code></td>
+<td><code>mlir/IR/Operation.h</code>；ModuleOp 包含 Operation walk 能力</td>
+</tr>
+<tr>
+<td>判断/取得类型化 Op</td>
+<td><code>llvm::isa&lt;mlir::arith::AddIOp&gt;(op)</code>；或 <code>if (auto add = llvm::dyn_cast&lt;mlir::arith::AddIOp&gt;(op)) { ... }</code></td>
+<td><code>mlir/Support/LLVM.h</code>、<code>llvm/Support/Casting.h</code>；类型化 Arith Op 在 <code>mlir/Dialect/Arith/IR/Arith.h</code></td>
+</tr>
+<tr>
+<td>创建函数类型</td>
+<td><code>builder.getFunctionType({inputTypes...}, {resultTypes...})</code></td>
+<td><code>mlir/IR/Builders.h</code></td>
+</tr>
+<tr>
+<td>创建 <code>func.func</code></td>
+<td><code>builder.create&lt;mlir::func::FuncOp&gt;(loc, &quot;name&quot;, functionType)</code></td>
+<td><code>mlir/Dialect/Func/IR/FuncOps.h</code></td>
+</tr>
+<tr>
+<td>按签名创建 entry Block</td>
+<td><code>mlir::Block *entry = function.addEntryBlock();</code></td>
+<td>FuncOp 实现 FunctionOpInterface；可从 <code>mlir/Interfaces/FunctionInterfaces.h.inc</code> 查到接口声明</td>
+</tr>
+<tr>
+<td>设定创建位置</td>
+<td><code>builder.setInsertionPointToStart(entry);</code></td>
+<td><code>mlir/IR/Builders.h</code></td>
+</tr>
+<tr>
+<td>取得第一个函数参数</td>
+<td><code>entry-&gt;getArgument(0)</code></td>
+<td><code>mlir/IR/Block.h</code></td>
+</tr>
+<tr>
+<td>用 Builder 创建具体 Op</td>
+<td><code>builder.create&lt;OpType&gt;(loc, operands...)</code></td>
+<td><code>mlir/IR/Builders.h</code> 和各 Dialect 的 Op 声明</td>
+</tr>
+<tr>
+<td>验证并打印</td>
+<td><code>mlir::verify(module.getOperation())</code>；<code>module.print(llvm::outs())</code></td>
+<td><code>mlir/IR/Verifier.h</code>、<code>mlir/IR/Operation.h</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>可以在安装头文件中直接搜索，不必靠猜名字：</p>
+<pre><code class="language-sh">rg -n 'walk\(' /opt/homebrew/opt/llvm@22/include/mlir/IR/Operation.h
+rg -n 'addEntryBlock' /opt/homebrew/opt/llvm@22/include/mlir/Interfaces/FunctionInterfaces.h.inc
+rg -n 'create\(.*FunctionType' /opt/homebrew/opt/llvm@22/include/mlir/Dialect/Func/IR/FuncOps.h.inc
+</code></pre>
+<p>典型创建顺序是先定函数签名、创建函数和 entry Block、把 Builder 插入该 Block，再创建 body Operations 和 terminator。每次 <code>builder.create</code> 都要确认当前插入点正确、operands 已定义且类型匹配。</p>
+</section>
+<section class="chapter">
+<h2 id="环境与构建">环境与构建</h2>
+<p>本机已确认 LLVM/MLIR 22.1.8、MLIR CMake 配置、头文件、MLIR 库和 CMake 均存在。执行目录是仓库根目录：</p>
+<pre><code class="language-sh">cmake -S learning-plans/mlir/exercises/chapter-09 \
+  -B /tmp/mlir-chapter-09-build \
+  -DLLVM_DIR=/opt/homebrew/opt/llvm@22/lib/cmake/llvm \
+  -DMLIR_DIR=/opt/homebrew/opt/llvm@22/lib/cmake/mlir
+cmake --build /tmp/mlir-chapter-09-build
+</code></pre>
+<p>如果 CMake 找不到配置文件，先确认 <code>LLVM_DIR</code> 和 <code>MLIR_DIR</code> 指向 22.1.8 的 <code>lib/cmake/llvm</code> 与 <code>lib/cmake/mlir</code>，不要混用 21 与 22 的头文件和库。</p>
+</section>
+<section class="chapter">
+<h2 id="1-给陌生-ir-计数">1. 给陌生 IR 计数</h2>
+<p>输入已嵌入 <code>main.cpp</code>：<code>@mix</code> 中有两条 <code>arith.addi</code> 和一条 <code>arith.muli</code>；<code>@difference</code> 还包含一条 <code>arith.subi</code>。在 <code>countTargetOps</code> 中完成遍历与类型筛选。</p>
+<p>运行：</p>
+<pre><code class="language-sh">/tmp/mlir-chapter-09-build/chapter09_exercises count
+</code></pre>
+<pre><code class="language-text">输出：________________
+你用什么条件分别识别两类 Op？________________
+为什么 `arith.subi` 和 `func.return` 不会增加计数？________________
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2-用-builder-创建函数再迁移一次">2. 用 Builder 创建函数，再迁移一次</h2>
+<p>先完成 <code>buildAddOne</code>，生成 <code>i32 @add_one(i32)</code>，函数返回参数加 1。运行：</p>
+<pre><code class="language-sh">/tmp/mlir-chapter-09-build/chapter09_exercises build \
+  &gt; /tmp/mlir-chapter-09-add-one.mlir
+mlir-opt --verify-each /tmp/mlir-chapter-09-add-one.mlir -o /dev/null
+</code></pre>
+<pre><code class="language-text">构造顺序：Module → FuncOp → entry Block → 运算/常量 → ReturnOp
+实际打印的函数签名：________________
+verifier 退出码：____
+</code></pre>
+<p>**迁移题：**不要复制另一个完整函数。把生成目标改为 <code>i32 @triple(i32)</code>，返回参数乘以 3；修改函数名、常量和运算 Op，重新构建并验证。</p>
+<pre><code class="language-text">迁移时改动的三个 IR 要素：________________
+第二次 verifier 退出码：____
+哪些 Builder/类型/插入点代码可以保留？________________
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="3-生命周期与修改边界">3. 生命周期与修改边界</h2>
+<p>针对程序中的对象，各用一句话说明：</p>
+<pre><code class="language-text">谁拥有解析得到的 module？________________
+`module.walk` 回调拿到的 Op wrapper 是所有者还是借用句柄？________
+`buildAddOne` 返回后，Builder 和 Module 的生命周期关系是什么？________________
+如果在遍历时删除当前 Operation，至少需要额外考虑什么？________________
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="4-结果分层">4. 结果分层</h2>
+<pre><code class="language-text">计数程序的输出证明：________________
+`mlir-opt --verify-each` 通过证明：________________
+它们都不能单独证明：________________
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="5-费曼复述用自己的话教回来">5. 费曼复述：用自己的话教回来</h2>
+<p>先暂时不看讲义，用 3—5 句话向一位刚学 MLIR 的同学解释本章的核心流程。请用练习中一个新例子串起结构遍历或 IR 构造，并说明为什么类型化 Op wrapper 不拥有 Operation。</p>
+<pre><code class="language-text">我的讲解（可简短）：
+____________________________________________________________
+____________________________________________________________
+
+导师追问/发现的一个边界或漏洞：
+____________________________________________________________
+
+修正后的关键句：
+____________________________________________________________
+</code></pre>
+<p>这不是背讲义：若解释和练习中的代码行为不一致，先指出是哪一条理解需要修正，再改代码或用新例子验证。</p>
+</section>
+<section class="chapter">
+<h2 id="导师核对区">导师核对区</h2>
+<p>待学习者完成后填写；不要提前查看答案。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 05 章答题稿 03：综合验收</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 05 章答题稿 03：综合验收</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#a-分析同一段-ir">A. 分析同一段 IR</a></li>
+      <li><a href="#b-判断支配">B. 判断支配</a></li>
+      <li><a href="#c-一句话总结">C. 一句话总结</a></li>
+      <li><a href="#检查反馈">检查反馈</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>只填关键词或短句。示例用于人工阅读，不要求机器执行。</p>
+</section>
+<section class="chapter">
+<h2 id="a-分析同一段-ir">A. 分析同一段 IR</h2>
+<pre><code class="language-mlir">func.func @combine(%cond: i1, %x: i32) -&gt; i32 {
+  %v = scf.if %cond -&gt; (i32) {
+    %a = arith.addi %x, %x : i32
+    scf.yield %a : i32
+  } else {
+    %b = arith.muli %x, %x : i32
+    scf.yield %b : i32
+  }
+  %r = arith.addi %v, %x : i32
+  return %r : i32
+}
+</code></pre>
+<ul>
+<li>函数体 Block 参数：%cond, %x</li>
+<li>函数体顶层的操作（按顺序）：scf.if, rith.addi, return</li>
+<li><code>scf.if</code> 包含的 Region 数：2</li>
+<li><code>%a</code> 和 <code>%b</code> 分别在哪里定义？then Region, else Region</li>
+<li>哪个 Operation 把分支值变成外层可用的结果？其 Result 是：scf.if, %v</li>
+<li><code>%x</code> 的 Operand use 总次数：5（提示：逐个 Operand 位置计数）</li>
+<li><code>%v</code> 的定义来源、使用位置：%v = scf.if, %r = arith.addi %v, %x : i32</li>
+<li>直接把 <code>return %a : i32</code> 放在函数外层是否合法？原因：否，函数需要一个返回值</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="b-判断支配">B. 判断支配</h2>
+<p>控制流示意（伪图，不是可执行 MLIR）：</p>
+<pre><code class="language-text">          ┌──&gt; then: 定义 %d ──┐
+entry ────┤                    ├──&gt; join: 使用 %d
+          └──&gt; else ───────────┘
+</code></pre>
+<ul>
+<li><code>%d</code> 支配 join 中的使用吗？ 否</li>
+<li>判断依据：从else分支可以到达join，但是未定义%d</li>
+<li>一种修复思路：定义%d在entry（提示：把分支计算结果沿控制流边传到 join）</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="c-一句话总结">C. 一句话总结</h2>
+<ul>
+<li>结构树与数据流图分别回答什么问题？前者是逻辑结构，后者是数据结构</li>
+<li>SSACFG 与 Graph Region 的关键区别：</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="检查反馈">检查反馈</h2>
+<ul>
+<li>A：顶层操作中 <code>rith.addi</code> 是拼写遗漏，应为 <code>arith.addi</code>。<code>%x</code> 的 5 次 use 计数正确。</li>
+<li>A：<code>return %a</code> 不合法的关键原因是 <code>%a</code> 只在 then Region 中定义，外层不可见；应经 <code>scf.yield</code> 交给父 <code>scf.if</code>，再使用外层结果 <code>%v</code>。函数返回值要求是签名约束，但不是此处跨 Region 错误的核心。</li>
+<li>B：不支配判断正确，因为 else 路径绕过 <code>%d</code> 的定义。若分支只在 then 计算 <code>%d</code>，一般应将 then/else 的值作为前驱分支参数传给 join block（或在结构化写法中通过 yield/result 传递）；只有在值确实可提前无条件计算时，才可把定义移到 entry。</li>
+<li>C：结构树回答“谁包含谁”，数据流图回答“值从哪里定义、被哪些操作使用”；SSACFG/Graph 的区别参考上一答题稿反馈。</li>
+</ul>
+<p>第 05 章综合验收：人工阅读部分完成，核心概念达标；工具 verifier 验收待本地 MLIR 环境确认。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

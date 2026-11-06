@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>深入：生命周期关联、编译器约束与代码生成</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">Rust 生命周期 · 专题学习</div>
+    <h1>深入：生命周期关联、编译器约束与代码生成</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-关联是类型契约不是执行操作">1. 关联是类型契约，不是执行操作</a></li>
+      <li><a href="#2-用约束解释练习中的-b">2. 用约束解释练习中的 B</a></li>
+      <li><a href="#3-编译器做什么">3. 编译器做什么</a></li>
+      <li><a href="#4-运行时做什么">4. 运行时做什么</a></li>
+      <li><a href="#5-为什么声明-a与模板有什么关系">5. 为什么声明 &lt;&#x27;a&gt;，与模板有什么关系</a></li>
+      <li><a href="#6-对本轮答案的纠正">6. 对本轮答案的纠正</a></li>
+      <li><a href="#7-适用范围说明">7. 适用范围说明</a></li>
+      <li><a href="#8-覆盖方向从哪里来">8. 覆盖方向从哪里来</a></li>
+      <li><a href="#9-如何识别借用来源与使用">9. 如何识别借用来源与使用</a></li>
+      <li><a href="#10-逐步识别检查点与模拟检查">10. 逐步识别检查点与模拟检查</a></li>
+      <li><a href="#11-类型约束具体从哪条-ir-操作产生">11. 类型约束具体从哪条 IR 操作产生</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="README.html">学习入口</a> · <a href="lesson.html">讲义</a> · <a href="learning-log.html">过程记录</a></p>
+<p>本页回应学习者关于“关联是什么操作、运行时做什么、是否像模板生成多份代码”的问题。它是学习内容；首次判断及纠正保存在过程记录。</p>
+</section>
+<section class="chapter">
+<h2 id="1-关联是类型契约不是执行操作">1. 关联是类型契约，不是执行操作</h2>
+<pre><code class="language-rust">fn first&lt;'a&gt;(x: &amp;'a str, y: &amp;str) -&gt; &amp;'a str { x }
+</code></pre>
+<p>输入 x 和输出都出现 'a，表示两者共享一个有效性参数。编译器使用它检查引用使用是否合法；不会向 x 或返回引用写入一个名为 'a 的运行时字段，也不会建立一张运行时依赖表。</p>
+<p>这也不是把返回引用的地址与某个参数地址做等值绑定。返回的可以是 x 的一个子切片；类型契约要求的是它的有效性满足 'a，而非指针与 x 完全相同。</p>
+<p>从本课共享引用的调用点看，可以用一个简化约束模型理解：</p>
+<pre><code class="language-text">U：输出被使用所需的范围
+R：本次调用推断出的 'a
+X：x 的数据能支持这次共享借用的范围
+
+U ⊆ R ⊆ X
+</code></pre>
+<p>若 y 也标为 &amp;'a str，则再加一条 R ⊆ Y。实际 region 不只是源码行号区间，还涉及控制流与函数外的有效性关系；这个模型用来理解本课直线代码，不是 rustc 全部内部算法。</p>
+</section>
+<section class="chapter">
+<h2 id="2-用约束解释练习中的-b">2. 用约束解释练习中的 B</h2>
+<pre><code class="language-rust">fn first&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str { x }
+</code></pre>
+<p>内层 inside 销毁之后还要读取 r，则 U 包含外层打印。R 必须覆盖这次读取，但同时又要由 inside 的借用有效性支持，二者不能同时满足。函数体返回 x 不会取消签名中已经存在的 y 约束。</p>
+<p>把打印移进内层块后，U 不再包含 inside 销毁后的读取，可以找到同时由 outside 和 inside 支持的 R，因此通过。注意这并不是“返回值总是只与 outside 关联”，而是两个输入的约束此时都能满足。</p>
+</section>
+<section class="chapter">
+<h2 id="3-编译器做什么">3. 编译器做什么</h2>
+<p>rustc 的借用检查工作在 MIR（中层中间表示）上。简化流程为：</p>
+<ol>
+<li>把函数体中的控制流、借用、移动和使用表示出来。</li>
+<li>给需要推断的生命周期建立 region 推断变量。</li>
+<li>根据引用使用、类型和签名关系收集有效性与 outlives 约束。</li>
+<li>传播并求解约束，检查引用有效性及借用冲突；无法满足时报告错误。</li>
+</ol>
+<p>函数实现检查与调用检查有不同视角：实现只能依赖签名给出的关系来证明返回值合法；调用点则必须让实际参数与结果使用满足这些关系。编译器确实检查函数体，但不会为一个调用者根据函数体收窄公开签名的依赖。</p>
+<p>来源：<a href="https://rustc-dev-guide.rust-lang.org/borrow-check.html">MIR 借用检查</a>、<a href="https://rustc-dev-guide.rust-lang.org/borrow-check/region-inference.html">Region inference</a>。核查日期：2026-10-20。</p>
+</section>
+<section class="chapter">
+<h2 id="4-运行时做什么">4. 运行时做什么</h2>
+<p>普通引用的生命周期参数不作为运行时参数传递，不产生生命周期计时器、引用计数或逐次访问的生命周期检查。编译期检查完成后，region 信息在后续代码生成相关阶段被擦除；运行时仍执行函数自身的读取、返回、分支等操作。</p>
+<p>String 的释放仍按所有权语义发生。生命周期标注不会把它推迟到某个引用最后一次读取之后；若读取晚于数据失效，编译器应拒绝程序。</p>
+<p>来源：<a href="https://rustc-dev-guide.rust-lang.org/ty.html">rustc 类型表示与 region 擦除</a>。擦除的是生成运行代码不再需要的生命周期参数，不代表函数契约在编译期无效。</p>
+</section>
+<section class="chapter">
+<h2 id="5-为什么声明-a与模板有什么关系">5. 为什么声明 &lt;'a&gt;，与模板有什么关系</h2>
+<p><code>&lt;'a&gt;</code> 声明一个生命周期泛型参数，使签名中的 'a 成为受这个函数绑定的名字。类似 <code>fn id&lt;T&gt;(x: T) -&gt; T</code> 需要声明 T；它不是给引用起一个全局标签。对这个例子，改名为 'text 并在相关位置一致替换，不改变关系。</p>
+<p>函数实现必须适用于满足声明约束的调用，不能假定传进来的所有数据都永久有效。调用处通常让编译器推断生命周期参数，无需手写一个具体时间范围。</p>
+<p>Rust 泛型参数包含生命周期、类型和 const 参数，但代码生成方式不能一概而论：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>参数</th>
+<th>用途</th>
+<th>是否因参数不同产生代码实例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>'a</td>
+<td>引用有效性关系</td>
+<td>不会仅因生命周期不同产生不同机器码实现</td>
+</tr>
+<tr>
+<td>T</td>
+<td>具体数据类型、操作与布局等</td>
+<td>rustc 按需要对具体类型单态化；优化后可能内联、合并或消除</td>
+</tr>
+<tr>
+<td>const N</td>
+<td>编译期常量</td>
+<td>可以参与实例化、布局与代码生成；本次不展开</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>fn id&lt;'a, T&gt;(x: &amp;'a T) -&gt; &amp;'a T { x }</code> 同时包含两种泛型：类型差异可参与单态化；同一类型的长、短借用不会仅因生命周期不同而生成独立实现。不能据此保证最终二进制里恰好保留某个数量的函数，因为还有内联等优化。</p>
+<p>来源：<a href="https://doc.rust-lang.org/reference/items/generics.html">Rust Reference：泛型参数</a>、<a href="https://rustc-dev-guide.rust-lang.org/backend/monomorph.html">单态化</a>、<a href="https://rustc-dev-guide.rust-lang.org/ty.html">region 擦除</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="6-对本轮答案的纠正">6. 对本轮答案的纠正</h2>
+<ul>
+<li>M02-1：A 外层通过，B 外层报 E0597；移到内层打印，A/B 都通过。四种完整源码已经编译验证。</li>
+<li>M02-2：四项全部判断正确。a 输出关联 s，b 需显式标注，c 无引用输出无需为此添加标注，d 默认关联 self。</li>
+<li>M02-3：两个独立生命周期的思路正确，标注不改变数据销毁时间。代码中的弯引号应改为 ASCII 单引号：<code>x: &amp;'a str</code>。导师将签名与完整函数体合并，已编译并运行断言验证。</li>
+</ul>
+<p>理解目标：能用“输出使用需求 + 签名约束 + 数据能支持的借用范围”解释 A/B，避免再次只凭函数体返回 x 来忽略 y 的签名约束。</p>
+</section>
+<section class="chapter">
+<h2 id="7-适用范围说明">7. 适用范围说明</h2>
+<p>上面的“两输入支持输出”是针对 first 例子的约束模型，不是生命周期只能用于函数输入输出的定义。局部引用、结构体字段、方法中的数据借用与 self 借用，以及 'a: 'b 等关系都属于其适用范围。完整解释及经编译验证的结构体例子见<a href="lesson.html#l04%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E5%85%B3%E7%B3%BB%E4%B8%8D%E9%99%90%E4%BA%8E%E5%87%BD%E6%95%B0%E8%BE%93%E5%85%A5%E8%BE%93%E5%87%BA">讲义 L04</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="8-覆盖方向从哪里来">8. 覆盖方向从哪里来</h2>
+<p>本节针对直接的共享引用 &amp;str。'a 是一个参数名，不自带“覆盖别人”或“被别人覆盖”的角色。编译器根据类型检查中的来源/目标关系、引用使用位置及显式约束，产生有方向的要求。</p>
+<h3 id="81-基本规则已有保证须覆盖目标要求">8.1 基本规则：已有保证须覆盖目标要求</h3>
+<p>若一个表达式的类型是 &amp;'source str，而当前位置要求 &amp;'target str，则需满足 'source: 'target，即 source 至少覆盖 target。可以把较长的有效性保证缩短使用，不能无依据地延长它。</p>
+<pre><code class="language-rust">fn forward&lt;'src: 'out, 'out&gt;(x: &amp;'src str) -&gt; &amp;'out str {
+    x
+}
+</code></pre>
+<p>返回表达式 x 提供 src，返回类型要求 out，因此方向是 src 覆盖 out。删除 'src: 'out 后，函数实现不能对任意独立的 src/out 保证安全，实际编译失败并提示添加这个方向的约束；加上后编译及运行断言通过。</p>
+<p>如果输入与输出都用同一个 'a，那么函数体返回 x 时，相当于用 a 满足 a，自然成立。并不是编译器规定“输入永远比输出长”；例如函数若返回字符串字面量，来源保证是 static，可以独立于输入满足输出要求。</p>
+<h3 id="82-同一个参数在不同边界的角色">8.2 同一个参数在不同边界的角色</h3>
+<p>设签名为 <code>fn first&lt;'a&gt;(x: &amp;'a str) -&gt; &amp;'a str</code>，在一次调用中把 a 记为 R：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>检查位置</th>
+<th>来源提供什么</th>
+<th>目标/使用需要什么</th>
+<th>导出的方向</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>调用时传入实参</td>
+<td>实参引用可支持的有效范围 X</td>
+<td>形参 &amp;'a str 要求 R</td>
+<td>X 覆盖 R</td>
+</tr>
+<tr>
+<td>函数体返回 x</td>
+<td>x 提供 R</td>
+<td>返回类型要求 R</td>
+<td>R 覆盖 R</td>
+</tr>
+<tr>
+<td>调用者读取返回值</td>
+<td>返回类型提供 R</td>
+<td>后续读取需要 U</td>
+<td>R 覆盖 U</td>
+</tr>
+</tbody>
+</table></div>
+<p>合起来是 U ⊆ R ⊆ X。若第二个输入也为 &amp;'a str，则传参时再产生 Y 覆盖 R 的约束。来源/目标是根据当前检查边界确定的；形参在调用边界是接收方，在函数体内又能作为返回表达式的来源。</p>
+<p>调用处推断 R 必须同时满足所有约束；函数体中的通用 'a 则不能随便挑一个便利范围，它必须在声明契约下正确。这两个检查视角要分开。</p>
+<h3 id="83-创建借用与结构体字段">8.3 创建借用与结构体字段</h3>
+<p>创建对数据的借用时，被借用数据必须在借用需要有效的范围内保持有效。构造 <code>Excerpt&lt;'a&gt; { text: ... }</code> 时，字段需要 &amp;'a str，初始化表达式提供一个引用，其有效性保证必须覆盖这个要求；之后通过字段读取，又让 a 必须覆盖这些读取的需要。</p>
+<p>因此结构体和函数不是两套相反规则，都是“来源保证覆盖接收处要求，再覆盖实际使用需求”。但不能把结构体实例的整个词法作用域直接当成 a，仍需根据实际类型及借用使用分析。</p>
+<h3 id="84-显式约束与参数作用域">8.4 显式约束与参数作用域</h3>
+<p><code>'a: 'b</code> 直接指定 a 覆盖 b，允许相等。impl、函数或结构体各自声明的 'a 仅在各自参数作用域内有意义；两个不相干函数都写 'a，不表示它们自动关联。</p>
+<h3 id="85-适用边界">8.5 适用边界</h3>
+<p>上述“较长共享引用满足较短共享引用要求”的方向对应 &amp;'a T 在 a 上的协变。嵌套泛型、可变引用内部的类型参数、函数指针等还需要按类型的变型规则分析，不能把同一方向机械套到任意出现 'a 的地方。本节不展开完整变型课程。</p>
+<p>来源：<a href="https://doc.rust-lang.org/reference/subtyping.html">Rust Reference：子类型与变型</a>、<a href="https://doc.rust-lang.org/reference/trait-bounds.html">生命周期约束</a>、<a href="https://rustc-dev-guide.rust-lang.org/borrow-check/region-inference.html">Region inference</a>。核查日期：2026-10-20。</p>
+</section>
+<section class="chapter">
+<h2 id="9-如何识别借用来源与使用">9. 如何识别借用来源与使用</h2>
+<p>先澄清术语：'a 是有效性参数，不是一个带有唯一来源地址的引用。代码里应追踪具体引用的产生与流动，再由类型和签名得出约束。上节的“来源”主要指当前类型检查中提供引用的表达式；它不一定就是最初拥有数据的变量。</p>
+<pre><code class="language-rust">fn relay&lt;'a&gt;(x: &amp;'a str, note: &amp;str) -&gt; &amp;'a str {
+    println!(&quot;{note}&quot;);
+    x
+}
+
+fn main() {
+    let owner = String::from(&quot;rust&quot;);
+    let input = owner.as_str();
+    let output;
+    {
+        let note = String::from(&quot;备注&quot;);
+        output = relay(input, note.as_str());
+    }
+    println!(&quot;{output}&quot;);
+}
+</code></pre>
+<h3 id="91-先找数据再找借用产生处">9.1 先找数据，再找借用产生处</h3>
+<p>owner 拥有字符串数据；owner.as_str() 从已有数据产生共享借用。没有显式 &amp; 并不表示没借用：方法可能通过 &amp;self 借用接收者并返回引用。最直接的创建形式是 &amp;value / &amp;mut value；as_str、切片、迭代器等需要查看类型或方法签名，而不是凭函数名猜。</p>
+<p><code>let input = ...</code> 的绑定保存引用，不拥有字符串数据。复制、赋值、存入字段和从函数返回，都可能让已有引用继续流动，并不意味着产生了独立的数据副本或新的所有者。</p>
+<h3 id="92-按每个检查位置区分提供与要求">9.2 按每个检查位置区分提供与要求</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>代码位置</th>
+<th>当前角色</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>owner.as_str()</td>
+<td>借用 owner 的字符串数据，为 input 提供引用</td>
+</tr>
+<tr>
+<td>relay(input, ...)</td>
+<td>input 在此被用作实参；它提供的保证必须满足形参 x 的要求</td>
+</tr>
+<tr>
+<td>函数体尾表达式 x</td>
+<td>x 被用作返回表达式，为输出类型提供引用</td>
+</tr>
+<tr>
+<td>output = relay(...)</td>
+<td>保存返回引用，后续使用仍受签名声明的关系约束</td>
+</tr>
+<tr>
+<td>println!(&quot;{output}&quot;)</td>
+<td>读取引用所指内容，需要底层数据此时仍有效</td>
+</tr>
+</tbody>
+</table></div>
+<p>“来源”和“使用”不是把变量永久分成两类。同一个 input，在相对 owner.as_str() 时是接收者，在相对形参 x 时又是提供者；尾表达式 x 既使用输入引用，也为返回值提供引用。</p>
+<h3 id="93-使用不只是打印">9.3 使用不只是打印</h3>
+<p>解引用读取、通过引用写入、调用方法、作为实参传递、返回、存入另一个仍需使用的容器等，都可能产生或传播借用有效性要求。要关注能否通过引用访问数据，以及借用/移动规则，不要只数 println。</p>
+<p>数据流视角帮助理解；编译器不是仅按变量名逐行扫描，还要分析控制流、移动和类型约束。值的类型及析构行为也可能影响有效性要求，不把“最后一个显式打印位置”当作所有代码的通用算法。</p>
+<h3 id="94-哪些引用与同一个参数关联要看声明">9.4 哪些引用与同一个参数关联，要看声明</h3>
+<p>在 relay 的签名中，x 和输出显式共享 'a；note 是另一个省略了名字的输入生命周期。即使 relay 内部确实使用了 note，也不会因此把 note 自动关联到输出的 'a。</p>
+<p>若将 note 也标为 &amp;'a str，调用边界就要求 note 的引用也支持同一个参数。函数体可能只返回 x，但调用者仍不能去掉签名中的这个要求。</p>
+<p>因此要分开两个问题：</p>
+<ol>
+<li>哪个表达式实际借用/提供了数据？沿表达式、赋值与方法实现追踪。</li>
+<li>哪些有效性要求被契约关联起来？看类型、函数签名、省略规则及显式 bounds。</li>
+</ol>
+<p>读函数实现可以理解具体数据来源，但检查调用能否成立时，必须遵守签名中的全部约束。</p>
+<p>依据：<a href="https://rustc-dev-guide.rust-lang.org/borrow-check.html">MIR 借用检查</a>、<a href="https://rustc-dev-guide.rust-lang.org/borrow-check/region-inference.html">Region inference</a>。本节 relay 是对已验证 E02 补全版的重命名教学示例，未另外声明为单独编译的新实验。</p>
+</section>
+<section class="chapter">
+<h2 id="10-逐步识别检查点与模拟检查">10. 逐步识别检查点与模拟检查</h2>
+<p>见<a href="check-workflow.html">手工模拟：借用检查的检查点与检查内容</a>。该文给出检查点清单、调用点 region 约束、集合传播、数据失效检查及诊断位置，用已验证的 B 外层打印案例走完流程。</p>
+</section>
+<section class="chapter">
+<h2 id="11-类型约束具体从哪条-ir-操作产生">11. 类型约束具体从哪条 IR 操作产生</h2>
+<p>见<a href="ir-to-constraints.html">从 MIR 操作到生命周期约束</a>。对 wrong 的返回 x，先降低为返回槽赋值，再要求 RHS &lt;: LHS，比较 &amp;'a str 与 &amp;'b str，通过共享引用的生命周期协变得到 a: b；这不依赖把 x 永久分类为“函数输入”。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

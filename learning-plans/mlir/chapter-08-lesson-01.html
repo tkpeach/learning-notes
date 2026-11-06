@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 08 章讲义：Tensor、MemRef、形状与 Affine</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 08 章讲义：Tensor、MemRef、形状与 Affine</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-本章路线">1. 本章路线</a></li>
+      <li><a href="#2-tensor不可变的多维-ssa-值">2. Tensor：不可变的多维 SSA 值</a></li>
+      <li><a href="#3-memref有形状和布局的内存引用">3. MemRef：有形状和布局的内存引用</a></li>
+      <li><a href="#4-读懂形状rank动态维度与布局">4. 读懂形状、rank、动态维度与布局</a></li>
+      <li><a href="#5-切片视图与-tensor-到-memref">5. 切片、视图与 Tensor 到 MemRef</a></li>
+      <li><a href="#6-affine受限但可分析的索引表达式">6. Affine：受限但可分析的索引表达式</a></li>
+      <li><a href="#7-分析真实-ir-时的顺序">7. 分析真实 IR 时的顺序</a></li>
+      <li><a href="#8-常见误解">8. 常见误解</a></li>
+      <li><a href="#本讲完成标准">本讲完成标准</a></li>
+      <li><a href="#后续练习方向本讲不要求现在作答">后续练习方向（本讲不要求现在作答）</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<blockquote>
+<p>本讲先建立模型并读懂完整例子；练习与工具验证放在讲义之后，待本讲概念清楚再做。目标是能从 IR 判断数据表示、存储是否可变、形状信息在哪里，以及索引表达式是否属于 Affine。</p>
+</blockquote>
+</section>
+<section class="chapter">
+<h2 id="1-本章路线">1. 本章路线</h2>
+<ol>
+<li>Tensor 与 MemRef 的语义差别：SSA 值与可变内存。</li>
+<li>类型中的 rank、维度、元素类型和布局。</li>
+<li><code>tensor.extract</code> / <code>tensor.insert</code> 与 <code>memref.load</code> / <code>memref.store</code>。</li>
+<li>动态形状、<code>index</code> 和维度查询。</li>
+<li>Tensor 切片与 MemRef 视图的差异，认识 Bufferization 的工作。</li>
+<li>Affine 的维度、符号、合法表达式和适用场景。</li>
+<li>验证器能保证什么、不能证明什么。</li>
+</ol>
+<p>整体上可以把一段数组计算分成三层观察：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>要问的问题</th>
+<th>常见表达</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>逻辑数据与形状</td>
+<td>有几维、每维多长、元素是什么类型？</td>
+<td><code>tensor&lt;2x3xf32&gt;</code>、<code>memref&lt;?xi32&gt;</code></td>
+</tr>
+<tr>
+<td>值与存储</td>
+<td>这是一个不可变的 SSA 张量值，还是指向存储的 MemRef？</td>
+<td><code>tensor.insert</code>、<code>memref.store</code></td>
+</tr>
+<tr>
+<td>索引与迭代</td>
+<td>循环迭代坐标如何映射到数据坐标？</td>
+<td><code>index</code>、<code>affine.apply</code>、<code>affine.for</code></td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="2-tensor不可变的多维-ssa-值">2. Tensor：不可变的多维 SSA 值</h2>
+<p>MLIR 的 <code>tensor</code> 类型表达有形状的多维值。它遵循 SSA：定义一个新值后，不能通过写操作改变那个 SSA 值本身。Tensor 类型属于 Builtin 类型体系，tensor dialect 提供创建、提取和组合这类值的操作。<a href="https://mlir.llvm.org/docs/Dialects/TensorOps/">Tensor Dialect</a></p>
+<p>例如 <code>tensor&lt;2xi32&gt;</code> 表示一维、长度为 2、元素为 <code>i32</code> 的张量。下面创建 <code>[1, 2]</code>，再产生一个把第 0 项替换为 9 的新张量：</p>
+<pre><code class="language-mlir">func.func @tensor_example() -&gt; (i32, i32) {
+  %c1 = arith.constant 1 : i32
+  %c2 = arith.constant 2 : i32
+  %c9 = arith.constant 9 : i32
+  %i0 = arith.constant 0 : index
+  %t = tensor.from_elements %c1, %c2 : tensor&lt;2xi32&gt;
+  %t2 = tensor.insert %c9 into %t[%i0] : tensor&lt;2xi32&gt;
+  %old = tensor.extract %t[%i0] : tensor&lt;2xi32&gt;
+  %new = tensor.extract %t2[%i0] : tensor&lt;2xi32&gt;
+  return %old, %new : i32, i32
+}
+</code></pre>
+<p>从语义上看，<code>%t</code> 仍表示 <code>[1, 2]</code>，<code>%t2</code> 表示 <code>[9, 2]</code>，因此 <code>%old</code> 是 1、<code>%new</code> 是 9。<code>tensor.insert</code> 的结果是新张量值，不是对 <code>%t</code> 做原地写入。实现时编译器可以消除不必要的数据复制；语义上的“新值”不等于机器上必然复制整块内存。</p>
+<p>常见相关操作：</p>
+<ul>
+<li><code>tensor.from_elements</code>：从标量元素形成小型张量。</li>
+<li><code>tensor.empty</code>：产生具有给定形状的未初始化张量载体，元素值不能据此假定为零。</li>
+<li><code>tensor.extract</code>：读取指定坐标的标量。</li>
+<li><code>tensor.insert</code>：返回替换指定坐标后的张量值。</li>
+<li><code>tensor.extract_slice</code> / <code>tensor.insert_slice</code>：提取或组合切片，仍按张量值语义建模。</li>
+</ul>
+<p>因此，看到 <code>tensor.insert</code> 不要直接推断它像 C 数组赋值一样修改既有对象。沿 SSA use-def 链看它的结果被后续哪些操作使用。</p>
+</section>
+<section class="chapter">
+<h2 id="3-memref有形状和布局的内存引用">3. MemRef：有形状和布局的内存引用</h2>
+<p><code>memref</code> 类型描述一个可索引的内存引用。它不只是“裸指针”：类型还可能携带形状、元素类型、内存空间和布局信息。通过 <code>memref.store</code> 写入会影响该引用所指向的存储；<code>memref.load</code> 从该存储读取值。<a href="https://mlir.llvm.org/docs/Dialects/MemRef/">MemRef Dialect</a></p>
+<pre><code class="language-mlir">func.func @memref_example() -&gt; i32 {
+  %m = memref.alloc() : memref&lt;2xi32&gt;
+  %i0 = arith.constant 0 : index
+  %i1 = arith.constant 1 : index
+  %c1 = arith.constant 1 : i32
+  %c2 = arith.constant 2 : i32
+  %c9 = arith.constant 9 : i32
+  memref.store %c1, %m[%i0] : memref&lt;2xi32&gt;
+  memref.store %c2, %m[%i1] : memref&lt;2xi32&gt;
+  memref.store %c9, %m[%i0] : memref&lt;2xi32&gt;
+  %value = memref.load %m[%i0] : memref&lt;2xi32&gt;
+  memref.dealloc %m : memref&lt;2xi32&gt;
+  return %value : i32
+}
+</code></pre>
+<p>这里先写 <code>[1, 2]</code>，再把第 0 项改成 9；随后 load 取得标量 SSA 值 <code>%value</code>，释放 <code>%m</code> 的存储，然后返回已读出的标量。典型操作包括：</p>
+<ul>
+<li><code>memref.alloc</code>：动态分配存储，常见情况下由 <code>memref.dealloc</code> 释放。</li>
+<li><code>memref.alloca</code>：在栈式/局部分配作用域分配，生命周期受作用域约束。</li>
+<li><code>memref.load</code> / <code>memref.store</code>：从指定索引读取或写入元素。</li>
+<li><code>memref.dim</code>：查询某一维的运行时大小。</li>
+<li><code>memref.subview</code>：构造一个指向部分区域的视图，通常与源 MemRef 共享存储。</li>
+</ul>
+<p>Tensor 的 <code>insert</code> 表达新值；MemRef 的 <code>store</code> 表达对可变存储的写入。理解这条分界线，是后续 Bufferization（把张量式值计算落实为内存读写）和别名分析的基础。</p>
+</section>
+<section class="chapter">
+<h2 id="4-读懂形状rank动态维度与布局">4. 读懂形状、rank、动态维度与布局</h2>
+<p>类型中 <code>x</code> 分隔维度，最末尾的标量类型是元素类型：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tensor&lt;2xi32&gt;</code></td>
+<td>rank 1，形状为 <code>[2]</code>，元素 <code>i32</code></td>
+</tr>
+<tr>
+<td><code>tensor&lt;2x3xf32&gt;</code></td>
+<td>rank 2，形状为 <code>[2, 3]</code>，元素 <code>f32</code></td>
+</tr>
+<tr>
+<td><code>tensor&lt;?x4xf32&gt;</code></td>
+<td>rank 2，第 0 维动态，第 1 维固定为 4</td>
+</tr>
+<tr>
+<td><code>memref&lt;4x?xf32&gt;</code></td>
+<td>rank 2，第 0 维固定为 4，第 1 维动态</td>
+</tr>
+<tr>
+<td><code>memref&lt;4x4xf32, strided&lt;[4, 1]&gt;&gt;</code></td>
+<td>rank 2，并显式描述每维步长的布局示例</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="51-strided4-1-到底表示什么">5.1 <code>strided&lt;[4, 1]&gt;</code> 到底表示什么？</h3>
+<p><code>strided</code> 可以先直观地理解为“沿着每个维度前进一步时，在一维底层存储中跨过多少个<strong>元素</strong>”。它不是按字节计数，也不是数组的维度长度。对 rank 2 的 MemRef，方括号里按维度顺序给出两个 stride：</p>
+<ul>
+<li>第一个 <code>4</code>：第 0 维（通常称行维）索引加 1，线性存储位置前进 4 个 <code>f32</code> 元素。</li>
+<li>第二个 <code>1</code>：第 1 维（通常称列维）索引加 1，线性存储位置前进 1 个 <code>f32</code> 元素。</li>
+</ul>
+<p>若省略 offset，这个例子的 offset 默认为 0。对索引 <code>[%i, %j]</code>，对应的线性<strong>元素</strong>偏移是：</p>
+<pre><code class="language-text">offset + %i * 4 + %j * 1
+</code></pre>
+<p>例如 <code>[%i = 2, %j = 1]</code> 对应 <code>2*4 + 1*1 = 9</code>，即从起始处数第 9 个元素（从 0 开始）。若 <code>f32</code> 占 4 字节，对应字节偏移才是 <code>9*4 = 36</code> 字节。地址计算可理解为：<code>base + element_offset * sizeof(f32)</code>。</p>
+<p>对 <code>memref&lt;4x4xf32&gt;</code>，<code>[4,1]</code> 正是常见行优先连续布局：</p>
+<pre><code class="language-text">逻辑坐标       线性元素偏移
+[0,0]          0*4 + 0 = 0
+[0,1]          0*4 + 1 = 1
+[1,0]          1*4 + 0 = 4
+[3,3]          3*4 + 3 = 15
+</code></pre>
+<p>可以把 16 个元素排成线性内存 <code>[a00,a01,a02,a03, a10,a11,a12,a13, ...]</code>。同一行相邻元素挨着；下一行的起点比上一行起点前进 4 个元素。一般 <code>MxN</code> 的行优先连续布局为 <code>[N,1]</code>。所以对 <code>4x4</code> 是 <code>[4,1]</code>；对 <code>4x8</code> 则是 <code>[8,1]</code>。</p>
+<p>步长也能表达非连续视图。比如 <code>[8,2]</code> 表示换行跨 8 个元素、同一行换列跨 2 个元素，因而列方向会跳过中间元素。布局中的 stride 负责“坐标到线性位置”的映射；<code>4x4</code> 的 shape 负责“每个维度允许哪些合法坐标”。二者回答不同问题。</p>
+<h3 id="52-哪些-ir-会显式产生或携带-strided-布局">5.2 哪些 IR 会显式产生或携带 strided 布局？</h3>
+<p>最直接的情况是 MemRef 类型本身显式声明布局，例如函数参数/返回值类型、分配结果类型或某个操作的结果类型：</p>
+<pre><code class="language-mlir">func.func @consume(%m: memref&lt;4x4xf32, strided&lt;[4, 1]&gt;&gt;) {
+  return
+}
+</code></pre>
+<p>这表示函数签名要求传入一个具有该形状、元素类型和步长布局的 MemRef。<code>memref.alloc</code> 也可以把明确的 MemRef 类型作为结果类型来携带布局信息；不过实际工程里，静态行优先 identity layout 通常直接写 <code>memref&lt;4x4xf32&gt;</code>，不必把等价的步长重复写出来。</p>
+<p>更常见的是切片/视图操作推导出非默认步长。下面从连续的 <code>8x8</code> 矩阵中每隔一行取一行，取前四列：</p>
+<pre><code class="language-mlir">%view = memref.subview %m[0, 0][4, 4][2, 1]
+  : memref&lt;8x8xf32&gt; to memref&lt;4x4xf32, strided&lt;[16, 1]&gt;&gt;
+</code></pre>
+<p>源 <code>%m</code> 的连续布局步长是 <code>[8,1]</code>。<code>subview</code> 的步进参数是 <code>[2,1]</code>，因此结果步长为逐维相乘：<code>[8*2, 1*1] = [16,1]</code>。结果逻辑上有 <code>4x4</code> 个元素，但相邻逻辑行之间隔着 16 个底层元素，所以它不是紧密连续的 <code>4x4</code> 小矩阵。<code>subview</code> 不需要复制这些数据；它创建描述原存储区域的视图。官方文档给出了相同的结果类型推导规则：结果 stride 等于源 stride 与 subview stride 的逐维乘积，offset 则由源 offset 加上各维起始位置计算。<a href="https://mlir.llvm.org/docs/Dialects/MemRef/#memrefsubview-memrefsubviewop">MemRef Dialect：<code>memref.subview</code></a></p>
+<p>其他会携带或推导 strided layout 的常见场景：</p>
+<ul>
+<li><code>memref.subview</code>：切片、按步长采样，产生描述源存储子区域的结果类型。</li>
+<li><code>memref.transpose</code>：交换维度顺序，产生 sizes/strides 重排后的视图。</li>
+<li><code>memref.reinterpret_cast</code>：基于底层存储重新解释 offset、sizes、strides。</li>
+<li>函数接口或外部 ABI：显式表达调用方传来的 MemRef 布局约束。</li>
+<li>Bufferization 和 Lowering：转换过程可能为新缓冲区或视图构造相应类型。</li>
+</ul>
+<p>这些场景里，有的 IR 类型由用户源码直接写出，有的由操作的类型推导或编译变换生成；仅凭 <code>strided</code> 出现在文本中，不能断定它一定是手写的。</p>
+<h3 id="53-逗号后还有哪些类型信息">5.3 逗号后还有哪些类型信息？</h3>
+<p>MemRef 类型中布局是可选项。常见写法可以概括为：</p>
+<pre><code class="language-text">memref&lt;形状 x 元素类型 [, 布局属性] [, memory-space 属性]&gt;
+</code></pre>
+<ul>
+<li><strong>不写布局</strong>：identity layout，按形状对应的标准维度顺序映射。普通静态行优先矩阵通常省略布局。</li>
+<li><strong><code>strided&lt;[...], offset: ...&gt;</code></strong>：用步长列表和可选 offset 表达布局；步长或 offset 未知时可写 <code>?</code>，例如 <code>strided&lt;[?, 1], offset: ?&gt;</code>。</li>
+<li><strong>Affine map</strong>：直接用 Affine 映射表达坐标到线性位置，例如二维行优先映射可写成 <code>affine_map&lt;(d0, d1) -&gt; (d0 * 4 + d1)&gt;</code>。<code>strided</code> 是这种映射的一种简洁形式；官方 Builtin 文档把 strided 和 affine map 都列作内建布局表示。<a href="https://mlir.llvm.org/docs/Dialects/Builtin/#memreftype">Builtin Dialect：MemRef layout</a></li>
+<li><strong>memory space</strong>：布局后还可以附带目标相关的内存空间属性。它说的是存储位于哪类地址空间/内存区域，不是另一种 stride 布局。具体取值依目标与方言而定。</li>
+<li><strong>其他布局属性</strong>：方言可以定义实现 MemRef layout 接口的自定义属性；使用它的转换需要能处理该布局，不能假设所有自定义布局都能直接当作普通步长数组。</li>
+</ul>
+<p>因此，在 <code>memref&lt;..., strided&lt;[4,1]&gt;&gt;</code> 中，<code>strided</code> 是布局属性的语法；<code>4</code> 和 <code>1</code> 是每个维度的元素步长。它们不是可随意换成 <code>identity</code>、<code>layout</code> 等关键字的槽位。常见替代布局写法是省略布局、Affine map 或目标/方言提供的布局属性。</p>
+<ul>
+<li><strong>Rank</strong> 是维度个数，不是元素个数。<code>tensor&lt;2x3xf32&gt;</code> 的 rank 是 2，元素数是 6。</li>
+<li><strong>静态维度</strong>在类型里写常数；<code>?</code> 表示该维大小在运行时确定。</li>
+<li><strong>元素类型</strong>回答每个位置存放什么类型，不代表形状或布局。</li>
+<li><strong>布局</strong>描述逻辑坐标如何映射到底层地址。连续行主序常可由 <code>[4, 1]</code> 这类步长表示，但 MemRef 可以有其他步长、偏移或布局映射。具体布局属性属于 Builtin 类型表示的一部分。<a href="https://mlir.llvm.org/docs/Dialects/Builtin/">Builtin Dialect</a></li>
+</ul>
+<p><code>index</code> 是用于索引和维度等整数语义的类型。常量坐标经常写成 <code>index</code>；从 MemRef 取得动态大小也返回 <code>index</code>。它与 <code>i32</code> 不等价：<code>index</code> 的位宽和目标平台相关，表达索引用途；需要时使用明确的 cast 转换。</p>
+<p>示意：</p>
+<pre><code class="language-mlir">%dim = memref.dim %m, %c0 : memref&lt;?x4xf32&gt;
+</code></pre>
+<p><code>%dim</code> 是第 0 维在运行时的大小，类型为 <code>index</code>。若维度在类型中已静态确定，编译器通常可以直接利用该静态信息；若为 <code>?</code>，则需要运行时值或动态查询。</p>
+</section>
+<section class="chapter">
+<h2 id="5-切片视图与-tensor-到-memref">5. 切片、视图与 Tensor 到 MemRef</h2>
+<p>相似的“取一段区域”在两种表示中的语义不同：</p>
+<ul>
+<li><code>tensor.extract_slice</code> 产生一个张量值；它按 SSA 值语义参与后续计算。</li>
+<li><code>memref.subview</code> 产生一个描述既有内存子区域的视图，通常与原 MemRef 别名，共享底层写入。</li>
+</ul>
+<p>不要只看形状相同就认为两者相同，也不要把 tensor 到 memref 的转换理解为改写类型名。Bufferization 必须决定张量值如何映射到内存：何时分配、是否可以复用已有缓冲区、如何处理别名和读写冲突。这个过程会在第 19 章系统展开；本章先掌握这里的语义边界。</p>
+</section>
+<section class="chapter">
+<h2 id="6-affine受限但可分析的索引表达式">6. Affine：受限但可分析的索引表达式</h2>
+<p>Affine Dialect 为规则循环和索引提供受限表达方式，便于编译器分析依赖、循环边界和数据访问。Affine map 中：</p>
+<ul>
+<li>**维度（dimensions）**通常是当前循环的迭代坐标，如 <code>d0</code>、<code>d1</code>。</li>
+<li>**符号（symbols）**是该区域内不随这些维度变化的值，如循环外确定的上界或步长。</li>
+<li>维度写在圆括号中，符号写在方括号中。</li>
+</ul>
+<p>例如：</p>
+<pre><code class="language-mlir">affine_map&lt;(d0, d1)[s0] -&gt; (d0 + d1, d1 * 4 + s0)&gt;
+</code></pre>
+<p>这里的小括号和方括号是<strong>输入列表的分类标记</strong>，不是数学表达式中的分组括号：</p>
+<ul>
+<li><code>(d0, d1)</code> 声明两个维度输入，调用这个 map 时由两个 <code>index</code> 类型 SSA 值绑定。</li>
+<li><code>[s0]</code> 声明一个符号输入，同样由一个 <code>index</code> 类型 SSA 值绑定。</li>
+<li><code>-&gt; (...)</code> 是输出表达式列表；这里有两个输出。</li>
+</ul>
+<p>可以把它读成函数 <code>f(d0, d1; s0) = (d0+d1, 4*d1+s0)</code>。例如绑定 <code>d0=2, d1=3, s0=10</code>，输出就是 <code>(5, 22)</code>。</p>
+<p><strong>Symbol（符号）不等于“常数”</strong>。它表示一个在当前分析区域内可以当作不变参数的量：它对 <code>d0</code>、<code>d1</code> 这些维度坐标保持不变，但运行时数值未必已知。例如函数参数 <code>%N</code> 可能运行时才传入；只要它在相关区域里不随循环迭代坐标变化，就可以作为符号输入。名称来自数学里把函数写成“关于迭代变量、并带有参数”的形式；编译器可以对任意合法参数值推理，而不必提前知道它具体是多少。编译器文档也将 symbol 说明为对所分析区域可视为常量的未知量，并允许把满足规则的 SSA 值绑定到 symbol。<a href="https://mlir.llvm.org/docs/Dialects/Affine/#dimensions-and-symbols">Affine Dialect：Dimensions and Symbols</a></p>
+<p>例如 <code>%N</code> 作为动态循环上界：</p>
+<pre><code class="language-mlir">affine.for %i = 0 to %N {
+  // %i 是随本循环迭代改变的维度；%N 是循环期间不变的上界参数。
+}
+</code></pre>
+<p>概念上，下界/上界的 Affine map 会把 <code>%i</code> 一类迭代坐标作为 dimension，把 <code>%N</code> 这类循环期间不变的值作为 symbol。常量也能作为 symbol，但不是只有常量才能当 symbol。它也不是“符号变量”那种可在循环中反复赋新值的 mutable 变量；MLIR 的 SSA 值本身不可变，symbol 讨论的是该 SSA 值在这个 Affine 区域内相对于迭代坐标的角色。</p>
+<p>合法表达式可以包含常数、维度和符号的加法，以及与常数相乘等仿射形式；<code>floordiv</code>、<code>ceildiv</code>、<code>mod</code> 的除数/模数也受正整数常量等约束。一般的维度变量相乘（如 <code>d0 * d1</code>）或除以运行时变量不属于该受限形式。<a href="https://mlir.llvm.org/docs/Dialects/Affine/">Affine Dialect</a></p>
+<p>二维访问 <code>A[i, j]</code> 可由两个迭代坐标直接表示；转置访问 <code>A[j, i]</code> 则交换映射结果。Affine 不是“所有整数表达式的另一种写法”，它用限制换取静态可分析性。遇到不规则或数据依赖索引时，可能需要普通 <code>index</code> 运算与其他控制/数据表示，而不能硬塞进 Affine。</p>
+</section>
+<section class="chapter">
+<h2 id="7-分析真实-ir-时的顺序">7. 分析真实 IR 时的顺序</h2>
+<p>拿到一段代码后，可以按下面顺序追踪：</p>
+<ol>
+<li>找类型：<code>tensor</code> 还是 <code>memref</code>？rank、静态/动态维度、元素类型和布局分别是什么？</li>
+<li>找来源：值由函数参数、常量、<code>tensor.empty</code>、<code>memref.alloc</code>，还是某个切片/视图操作产生？</li>
+<li>找访问：Tensor 看 <code>extract</code> / <code>insert</code> 的结果链；MemRef 看 <code>load</code> / <code>store</code> 的索引和别名关系。</li>
+<li>找形状：哪些维度静态已知，哪些用 <code>?</code>，哪些由 <code>dim</code> 获得？索引值的类型是什么？</li>
+<li>找生命周期：分配在哪里、何时释放、视图是否还引用原存储？</li>
+<li>找映射：若使用 Affine，识别维度与符号，并检查表达式是否符合受限形式。</li>
+<li>分开判断验证层次：解析/验证通过只说明相应 IR 约束被接受，不代表所有动态索引都已证明安全，也不代表程序已真实执行或性能良好。</li>
+</ol>
+</section>
+<section class="chapter">
+<h2 id="8-常见误解">8. 常见误解</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>误解</th>
+<th>正确理解</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tensor.insert</code> 就是原地写数组</td>
+<td>它产生新的 Tensor SSA 结果；优化后物理复制可以消失</td>
+</tr>
+<tr>
+<td><code>memref</code> 就是裸指针</td>
+<td>它带有形状与布局等信息，表示一段可索引存储</td>
+</tr>
+<tr>
+<td>类型里有 <code>?</code> 就没有形状信息</td>
+<td>rank、已知维度和元素类型仍明确，只有标记维度的 extent 动态</td>
+</tr>
+<tr>
+<td>两个值 shape 一样就能互换</td>
+<td>Tensor 值、MemRef 存储及其别名/生命周期语义不同</td>
+</tr>
+<tr>
+<td>Affine 只不过是普通整数算术</td>
+<td>它刻意限制表达式，以便进行规则静态分析</td>
+</tr>
+<tr>
+<td>verifier 通过代表访存一定安全</td>
+<td>verifier 检查已实现且可判定的 IR 约束，不等于动态边界证明或数值执行</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="本讲完成标准">本讲完成标准</h2>
+<ul>
+<li>能读出 Tensor/MemRef 类型的 rank、维度、元素类型和已给出的布局信息。</li>
+<li>能解释 Tensor 的新值语义与 MemRef 的可变存储语义。</li>
+<li>能沿 SSA use-def 链追踪 <code>insert</code> 的新结果，并区分 <code>subview</code> 的共享存储。</li>
+<li>能解释动态维度、<code>index</code> 与维度查询的关系。</li>
+<li>能识别 Affine map 中的维度、符号和基本合法性边界。</li>
+<li>能把解析验证、Pass 变换、真实执行和性能测量分开陈述。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="后续练习方向本讲不要求现在作答">后续练习方向（本讲不要求现在作答）</h2>
+<p>练习将依照 README 第 08 章：先追踪 <code>tensor&lt;2xi32&gt;</code> 中替换元素前后的两个读取值；再追踪长度为 2 的 MemRef 初始化、写入、读取和释放；最后用二维循环对照 Affine 索引与一般索引表达式。工具验证和数值执行会分别标明，避免把语义推演误报为运行结果。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

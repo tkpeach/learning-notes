@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 05 章答题稿 02：Region 边界、支配与控制流</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 05 章答题稿 02：Region 边界、支配与控制流</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-看懂带结果的-scfif">1. 看懂带结果的 scf.if</a></li>
+      <li><a href="#2-判断非法跨-region-引用">2. 判断非法跨 Region 引用</a></li>
+      <li><a href="#3-支配关系与控制流">3. 支配关系与控制流</a></li>
+      <li><a href="#4-ssacfg-region-与-graph-region">4. SSACFG Region 与 Graph Region</a></li>
+      <li><a href="#检查反馈">检查反馈</a></li>
+      <li><a href="#复核完成">复核完成</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>请直接在空格中补关键词或短句。答完保存并告诉我已完成。</p>
+</section>
+<section class="chapter">
+<h2 id="1-看懂带结果的-scfif">1. 看懂带结果的 <code>scf.if</code></h2>
+<pre><code class="language-mlir">func.func @choose(%cond: i1) -&gt; i32 {
+  %v = scf.if %cond -&gt; (i32) {
+    %left = arith.constant 7 : i32
+    scf.yield %left : i32
+  } else {
+    %right = arith.constant 9 : i32
+    scf.yield %right : i32
+  }
+  return %v : i32
+}
+</code></pre>
+<ul>
+<li><code>scf.if</code> 包含几个分支 Region？2</li>
+<li><code>%left</code> 定义在哪个分支？它由什么传出 Region？if分支，由scf.yield到%v传出</li>
+<li><code>%right</code> 定义在哪个分支？它由什么传出 Region？else分支，由scf.yield到%v传出</li>
+<li>两个 <code>scf.yield</code> 的值类型应满足什么要求？i32的兼容类型</li>
+<li>外层 <code>return</code> 使用的是分支内的 <code>%left</code>/<code>%right</code>，还是 <code>scf.if</code> 的结果？<code>scf.if</code> 的结果</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="2-判断非法跨-region-引用">2. 判断非法跨 Region 引用</h2>
+<p>假设在上面的 <code>return</code> 中写 <code>return %left : i32</code>：</p>
+<ul>
+<li>问题：%left仅在if region中定义，如果else region则没有定义（提示：定义所在 Region 与使用位置）</li>
+<li>最小修正：应该使用例子中的赋值形式（提示：使用父 Operation 的结果）</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="3-支配关系与控制流">3. 支配关系与控制流</h2>
+<ul>
+<li>在同一 Block 中，普通操作结果要供后续操作使用，定义通常必须在使用之前：是/否 是</li>
+<li>若某条控制流路径能到达 use，却没有经过 def，这个 def 支配该 use 吗？否</li>
+<li>用一句话解释支配关系：从根节点到达被支配节点的路径，必然经过支配节点</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="4-ssacfg-region-与-graph-region">4. SSACFG Region 与 Graph Region</h2>
+<p>提示：SSACFG 以 Block 和控制流边表达路径；Graph Region 以操作间的数据依赖组织，不直接表达普通分支/跳转 CFG。</p>
+<ul>
+<li>SSACFG 的控制流结构主要由什么组成？不知道</li>
+<li>Graph Region 更直接表达什么关系？不知道</li>
+<li>读 Graph Region 时，为什么不能机械套用“前驱 Block/后继 Block”？因为是个更加通用的图，不保证无环</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="检查反馈">检查反馈</h2>
+<ul>
+<li><code>scf.if</code> 的两个 <code>scf.yield</code> 都把各自分支的值交给父 <code>scf.if</code>；外层得到统一结果 <code>%v</code>。对这个例子，yield 类型须与声明的结果类型 <code>i32</code> 相同。</li>
+<li><code>%left</code> 仅在 then Region 内定义，外层不能引用；修正时用 <code>return %v : i32</code>，其中 <code>%v</code> 是父 Operation 的 Result。</li>
+<li>支配关系的解释正确：到达 use 的每条控制流路径都要经过 def。若有一条路径绕过 def，则 def 不支配 use。</li>
+<li>SSACFG 的主要组成漏答：Block 与 Block 之间的控制流边（由终结操作引出）。</li>
+<li>Graph Region 的数据依赖组织漏答：Operation 是节点，Value 是连接定义操作与一个或多个使用位置的边。Graph Region 目前限制为单个 Block，不表示普通控制流；操作顺序不具控制流含义。它可以包含循环依赖，因此“可能有环”这一点答对了。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="复核完成">复核完成</h2>
+<p>概念练习完成。下一步用一个综合例子检查结构、def-use、支配与 Region 传值。MLIR 工具验证仍待后续环境确认。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

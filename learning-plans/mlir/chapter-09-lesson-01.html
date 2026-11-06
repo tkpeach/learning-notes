@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 09 章讲义：用 C++ 创建、遍历与修改 IR</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 09 章讲义：用 C++ 创建、遍历与修改 IR</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-学习路线">1. 学习路线</a></li>
+      <li><a href="#2-先建立对象图树状所有权ssa-值连接">2. 先建立对象图：树状所有权，SSA 值连接</a></li>
+      <li><a href="#3-一个最小例子如何映射到-c-对象">3. 一个最小例子如何映射到 C++ 对象</a></li>
+      <li><a href="#4-mlircontextdialectregistry-与类型数据">4. MLIRContext、DialectRegistry 与类型数据</a></li>
+      <li><a href="#5-解析结果与所有权谁负责销毁">5. 解析结果与所有权：谁负责销毁？</a></li>
+      <li><a href="#6-通用-operation-与类型化-op检查再访问">6. 通用 Operation 与类型化 Op：检查再访问</a></li>
+      <li><a href="#7-opbuilder-与插入点创建操作就要知道放在哪里">7. OpBuilder 与插入点：创建操作就要知道“放在哪里”</a></li>
+      <li><a href="#8-walk-与-use-def读取-ir-的两条线索">8. walk 与 use-def：读取 IR 的两条线索</a></li>
+      <li><a href="#9-修改与删除维持-use-def-和容器不变量">9. 修改与删除：维持 use-def 和容器不变量</a></li>
+      <li><a href="#10-patternrewriter-的边界">10. PatternRewriter 的边界</a></li>
+      <li><a href="#11-本章的结论分层">11. 本章的结论分层</a></li>
+      <li><a href="#本讲完成标准">本讲完成标准</a></li>
+      <li><a href="#下一步练习">下一步练习</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<blockquote>
+<p>目标是把 MLIR 文本背后的 C++ 对象关系弄清楚：谁拥有 IR 节点、<code>Value</code> 指向什么、Dialect 如何进入 Context、Builder 在哪里插入 Operation，以及遍历和改写时哪些句柄会失效。本讲先系统讲解，集中练习随后进行。</p>
+</blockquote>
+</section>
+<section class="chapter">
+<h2 id="1-学习路线">1. 学习路线</h2>
+<ol>
+<li>MLIR 的内存结构：Operation、Region、Block、Value。</li>
+<li>Context、DialectRegistry、Dialect、Location、Type 与 Attribute。</li>
+<li>解析模块和持有根 Operation 的生命周期。</li>
+<li>通用 Operation 与类型化 Op wrapper，<code>isa</code> / <code>dyn_cast</code>。</li>
+<li>OpBuilder、插入点和构造顺序。</li>
+<li>walk、use-def、替换和删除的约束。</li>
+<li>何时直接遍历，何时把变换交给 PatternRewriter。</li>
+</ol>
+<p>本章固定参考本机 LLVM/MLIR 22.1.8。核心概念与官方 <a href="https://mlir.llvm.org/docs/Tutorials/UnderstandingTheIRStructure/">理解 IR 结构教程</a>、<a href="https://mlir.llvm.org/docs/LangRef/">Language Reference</a> 一致；具体头文件与构建 API 以本机安装版本为准。</p>
+</section>
+<section class="chapter">
+<h2 id="2-先建立对象图树状所有权ssa-值连接">2. 先建立对象图：树状所有权，SSA 值连接</h2>
+<p>MLIR IR 可分成两种关系：<strong>容器的树状嵌套</strong>与<strong>SSA 数据流连接</strong>。</p>
+<pre><code class="language-text">ModuleOp
+└── Operation: func.func
+    └── Region
+        └── Block (参数也是 Block 的一部分)
+            ├── Operation: arith.constant
+            │   └── Result Value
+            ├── Operation: arith.addi
+            │   ├── Operand Values ───────┐
+            │   └── Result Value          │
+            └── Operation: func.return    │
+                └── Operand Value ◀───────┘
+</code></pre>
+<ul>
+<li><strong>Operation</strong> 是 IR 的基本节点。它有名字、位置、operands、零个或多个 results、attributes、regions，某些控制流操作还引用 successor blocks。</li>
+<li><strong>Region</strong> 是一组 Block 的容器。Region 本身没有 SSA 类型。</li>
+<li><strong>Block</strong> 是有序 Operation 列表，也可有 Block arguments。控制流中的分支把值传给目标 Block arguments。</li>
+<li><strong>Value</strong> 表示一个 SSA 值。它要么由某个 Operation result 定义，要么是 Block argument。Value 不是复制出来的值数据，而是 IR 中该定义的句柄。</li>
+<li><strong>类型化 Op</strong>（如 <code>arith::AddIOp</code>、<code>func::FuncOp</code>）是围绕底层 Operation 的轻量类型化访问接口；底层仍是 Operation 节点。</li>
+</ul>
+<p>LangRef 将 Operation/Value 描述为图结构：Operation 与 Block 组织结构，Value 表示定义及其使用之间的数据流边。<a href="https://mlir.llvm.org/docs/LangRef/#high-level-structure">MLIR Language Reference：High Level Structure</a></p>
+<p>可以记成：</p>
+<blockquote>
+<p>Region/Block/Operation 决定节点放在哪里；Value 决定结果如何流向其他 Operation。</p>
+</blockquote>
+</section>
+<section class="chapter">
+<h2 id="3-一个最小例子如何映射到-c-对象">3. 一个最小例子如何映射到 C++ 对象</h2>
+<pre><code class="language-mlir">func.func @difference(%lhs: i32, %rhs: i32) -&gt; i32 {
+  %delta = arith.subi %lhs, %rhs : i32
+  return %delta : i32
+}
+</code></pre>
+<p>对应关系：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>文本</th>
+<th>IR 对象/关系</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>func.func @difference</code></td>
+<td>一个 <code>func::FuncOp</code>（也是 Operation），内部含函数体 Region</td>
+</tr>
+<tr>
+<td>函数体 <code>{ ... }</code></td>
+<td>函数 Region 的 entry Block</td>
+</tr>
+<tr>
+<td><code>%lhs: i32</code>、<code>%rhs: i32</code></td>
+<td>entry Block 的两个 Block arguments，类型都是 <code>i32</code></td>
+</tr>
+<tr>
+<td><code>%delta = arith.subi</code></td>
+<td><code>arith::SubIOp</code>；两个 Operand 分别引用 <code>%lhs</code> 和 <code>%rhs</code>；它定义 <code>%delta</code></td>
+</tr>
+<tr>
+<td><code>return %delta</code></td>
+<td><code>func::ReturnOp</code> 的 Operand 引用 <code>%delta</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>同一个 Value 可以被多个 Operation 使用。Operation 结果和 Block 参数都属于 SSA 定义；不要把 <code>%arg</code> 当作 C++ 局部变量，也不要把 Operation 的 Operand 当作其所有权。</p>
+</section>
+<section class="chapter">
+<h2 id="4-mlircontextdialectregistry-与类型数据">4. MLIRContext、DialectRegistry 与类型数据</h2>
+<h3 id="mlircontext">MLIRContext</h3>
+<p><code>MLIRContext</code> 是 IR 构造和解析的重要上下文。Dialect 会在 Context 中注册/加载；许多 Type、Attribute、Location 的底层存储由 Context 管理并可做唯一化。因此，常用的 Type/Attribute C++ 对象多数是轻量句柄，不应当自行 <code>delete</code>。</p>
+<p>生命周期原则：Context 必须比依赖它的 IR 节点、Type、Attribute 等活得久。常见程序顺序是先创建 Context，再解析/构造模块，最后销毁模块和 Context。</p>
+<h3 id="dialectregistry-与加载">DialectRegistry 与加载</h3>
+<p>Dialect 定义一组 Operation、Type、Attribute、Interface 等规则。Registry 提供 Dialect 的注册信息；Context 可从 Registry 加载 Dialect。解析或构造 <code>arith.addi</code>、<code>func.func</code> 等已注册操作时，相关 Dialect 必须可用。程序入口必须考虑工具实际会处理哪些 Dialect；不要依赖“机器上的 mlir-opt 已经注册”来推断自己的 C++ 程序也会注册它们。</p>
+<p>通常会采用如下流程（这是流程示意，不是完整可编译工程）：</p>
+<pre><code class="language-cpp">mlir::DialectRegistry registry;
+// 将程序需要的 Builtin、func、arith 等 Dialect 加入 registry。
+mlir::MLIRContext context(registry);
+// 按需加载；若要解析所有注册的 Dialect，也可使用相应的全加载 API。
+</code></pre>
+<p>实际注册类型、头文件和加载 API 要与 LLVM/MLIR 版本匹配。后续 C++ 练习会给出完整工程骨架和依赖，不让你从空白猜 CMake 链接项。</p>
+<h3 id="locationtypeattribute">Location、Type、Attribute</h3>
+<ul>
+<li><strong>Location</strong> 给 Operation 标注来源位置。示例可用 <code>UnknownLoc</code>，真实前端通常保留文件/行列或由哪个源代码表达式产生的信息。</li>
+<li><strong>Type</strong> 描述 SSA 值的类型，如 <code>i32</code>、<code>index</code>、<code>memref&lt;...&gt;</code>。</li>
+<li><strong>Attribute</strong> 是附着在 Operation 或类型上的静态元数据/参数，例如整数常量值、符号名或字典属性。</li>
+</ul>
+<p>Type、Attribute、Location 通常是与 Context 关联的不可变句柄；它们不是 Operation 的 SSA results。</p>
+</section>
+<section class="chapter">
+<h2 id="5-解析结果与所有权谁负责销毁">5. 解析结果与所有权：谁负责销毁？</h2>
+<p>解析 API 的结果通常用 <code>OwningOpRef&lt;ModuleOp&gt;</code> 持有。它的意义类似一个 RAII 所有者：作用域结束时释放它拥有的根 Operation。Module 根节点拥有其嵌套 IR 树；遍历时取到的 <code>Operation *</code>、<code>Block *</code>、<code>Region *</code>、<code>Value</code> 或类型化 Op wrapper 通常只是<strong>借用句柄</strong>，不能因为拿到指针就认为自己获得了所有权。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>对象/句柄</th>
+<th>通常由谁管理</th>
+<th>什么时候要特别小心</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>OwningOpRef&lt;ModuleOp&gt;</code></td>
+<td>C++ RAII 所有者</td>
+<td>所有者销毁后，模块树中的句柄均失效</td>
+</tr>
+<tr>
+<td>嵌套 Operation</td>
+<td>父 Block/父 Operation 的 IR 树</td>
+<td>erase 或父节点销毁后，指向它的 <code>Operation *</code> / Op wrapper 失效</td>
+</tr>
+<tr>
+<td>Block 与 Region</td>
+<td>包含它们的 Operation</td>
+<td>所有者 Operation 被销毁、Region/Block 被移除后失效</td>
+</tr>
+<tr>
+<td>Operation result / Block argument 的 <code>Value</code></td>
+<td>定义它的 Operation / Block</td>
+<td>定义被删除、替换或对应结构被销毁时需重新检查句柄有效性</td>
+</tr>
+<tr>
+<td>Type / Attribute / Location</td>
+<td>通常由关联 Context 管理底层存储</td>
+<td>Context 销毁后不能继续使用关联句柄</td>
+</tr>
+<tr>
+<td>OpBuilder</td>
+<td>通常由调用代码管理</td>
+<td>builder 不拥有插入点中的 Block；Block 被销毁/改动后应重设插入点</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>Operation *</code> 是非拥有原始指针。<code>Value</code> 与类型化 Op 对象看着像 C++ 值对象，也不代表它们拷贝了 IR 或延长了底层对象寿命。官方 <code>OwningOpRef</code> 文档明确其用途是 RAII 持有 Operation，并说明析构时会销毁所持 Operation。<a href="https://mlir.llvm.org/doxygen/classmlir_1_1OwningOpRef.html">OwningOpRef</a></p>
+</section>
+<section class="chapter">
+<h2 id="6-通用-operation-与类型化-op检查再访问">6. 通用 Operation 与类型化 Op：检查再访问</h2>
+<p>若遍历拿到的是通用 <code>Operation *</code>，可先判断它是否为特定操作，再取类型化包装：</p>
+<pre><code class="language-cpp">if (auto add = llvm::dyn_cast&lt;mlir::arith::AddIOp&gt;(op)) {
+  // add 是类型化 wrapper，可通过其访问器读取 lhs/rhs/result 等信息。
+}
+</code></pre>
+<ul>
+<li><code>isa&lt;T&gt;(x)</code>：回答“是不是 T”，只给布尔判断。</li>
+<li><code>dyn_cast&lt;T&gt;(x)</code>：尝试得到类型化视图；不匹配则得到空/失败结果。</li>
+<li><code>cast&lt;T&gt;(x)</code>：断言/假设一定匹配；不满足时会触发断言或其他失败，不适合未检查的输入。</li>
+<li>MLIR 常结合 LLVM 支持库使用这些转换；具体命名空间/API 按类型和版本而定。</li>
+</ul>
+<p>这些 <code>isa</code> / <code>dyn_cast</code> / <code>cast</code> <strong>不是 Dialect，也不是 Builtin 操作</strong>。它们是 LLVM 支持库里的通用 C++ 类型转换模板，定义在 <code>llvm/Support/Casting.h</code>；MLIR 的 <code>mlir/Support/LLVM.h</code> 会把它们引入 <code>mlir</code> 命名空间，因此代码中常见 <code>isa&lt;T&gt;(x)</code>，也可以明确写 <code>llvm::isa&lt;T&gt;(x)</code>。MLIR Operation wrapper 等类型提供了配合这套机制使用的类型判别接口。</p>
+<p>调用时，<code>T</code> 才是要检查的 MLIR 类型。例如 <code>T = arith::AddIOp</code> 指向 Arith Dialect 的具体 Op wrapper；转换机制本身仍是 LLVM 的通用 C++ 工具，不属于 Arith Dialect。类型化 Op wrapper 不是新的 IR 节点，也不是所有者。对 wrapper 取出的 Operand/Result 仍是 Value 句柄；读取前要知道操作类型约束，改写时要保证 Operation 仍合法。</p>
+</section>
+<section class="chapter">
+<h2 id="7-opbuilder-与插入点创建操作就要知道放在哪里">7. OpBuilder 与插入点：创建操作就要知道“放在哪里”</h2>
+<p><code>OpBuilder</code> 的核心状态包括 Context 和当前插入点。<code>builder.create&lt;SomeOp&gt;(...)</code> 不只是“构造一个 C++ 对象”：它按该操作的 builder 规则创建 IR Operation，并插入当前指定的位置。</p>
+<p>常见步骤：</p>
+<ol>
+<li>创建 Context、加载所需 Dialect。</li>
+<li>创建 Module 或取得解析后的 Module。</li>
+<li>取得函数体的 Region/Block，或新建函数及 entry Block。</li>
+<li>将 Builder 插入点设在目标 Block 的开头、结尾或某个 Operation 前后。</li>
+<li>用 Type、Location、Operands、Attributes 构造 Operation；结果 Value 可供后续 Operation 使用。</li>
+<li>构造 terminator（如 <code>func.return</code>），再验证并打印模块。</li>
+</ol>
+<p>示意代码：</p>
+<pre><code class="language-cpp">builder.setInsertionPointToStart(block);
+auto delta = builder.create&lt;mlir::arith::SubIOp&gt;(loc, lhs, rhs);
+builder.create&lt;mlir::func::ReturnOp&gt;(loc, delta);
+</code></pre>
+<p>这里 <code>delta</code> 是类型化 Op wrapper；它在相应 Operation 仍存在时可提供访问接口。该 Operation 的两个 Operand 引用函数 Block arguments，结果 Value 再被 <code>func.return</code> 使用。这个例子用于说明 Builder 的创建和插入流程；后续练习会换成不同的输入/操作组合。</p>
+<p>**插入点不是语义装饰。**插入在错误 Block、terminator 之后，或依赖尚未定义的 Value，可能让 IR 无效。删除/搬移 Block 或 Operation 后，旧插入点也可能不再有效；应重新设定 Builder 插入点。Builder 的 create API 依据当前位置创建并插入 Operation。<a href="https://mlir.llvm.org/doxygen/classmlir_1_1OpBuilder.html">OpBuilder API</a></p>
+</section>
+<section class="chapter">
+<h2 id="8-walk-与-use-def读取-ir-的两条线索">8. walk 与 use-def：读取 IR 的两条线索</h2>
+<h3 id="结构遍历">结构遍历</h3>
+<p>从 Module walk 会访问它所包含的 Operation；根据 walk 范围、遍历顺序和回调形式，可选择只统计某类操作或进入嵌套 Region。练习一会对 <code>arith.addi</code> 和 <code>arith.muli</code> 计数。不要把 Block、Region 当 Operation 数入操作计数；一个 <code>func.return</code> 也是 Operation，但若题目只数算术指令，就用类型筛选。</p>
+<h3 id="数据流追踪">数据流追踪</h3>
+<ul>
+<li><code>op-&gt;getOperand(i)</code> 取得第 <code>i</code> 个 Operand 对应的 Value。</li>
+<li><code>op-&gt;getResult(i)</code> 取得 Operation 定义的第 <code>i</code> 个结果 Value。</li>
+<li><code>block.getArgument(i)</code> 取得 Block 参数。</li>
+<li>从一个 Value 可以查看定义者（如果它是 Operation result）和 uses；Block argument 没有普通的 defining Operation。</li>
+</ul>
+<p>要回答“这个 SSA 值从哪里来、被谁使用”，沿 def-use/use-def 关系查；要回答“它嵌套在哪个函数/Region”，沿父级结构查。这两种遍历目的不同。</p>
+</section>
+<section class="chapter">
+<h2 id="9-修改与删除维持-use-def-和容器不变量">9. 修改与删除：维持 use-def 和容器不变量</h2>
+<p>删除一个 Operation 前，至少检查：</p>
+<ol>
+<li>它的结果是否仍有 uses？若有，直接删除会让 use-def 链和 IR 无效。</li>
+<li>若要替换结果，替换值的类型是否兼容？是否真的支配所有使用位置？</li>
+<li>被删 Operation 是否是 Block 的 terminator，或仍被控制流/Region 结构引用？</li>
+<li>当前 walk/迭代器或 Builder 插入点是否依赖这个 Operation/Block？</li>
+</ol>
+<p>对于已确认可直接替换的结果，<code>replaceAllUsesWith</code> 一类接口可将所有使用改为新 Value；之后只有在原 Operation 无需保留、且其所有结果都不再被使用时，才可以安全 erase。通用 C++ 改写很容易遗漏类型、支配关系、副作用、terminator 或遍历迭代器问题，因此变换逻辑应倾向封装为合法 Rewrite Pattern。</p>
+<p>**遍历时边走边删尤其危险。**手写遍历如果删除当前节点，当前节点的 next/parent 关系和迭代器可能失效；有时必须保存下一节点，但这不能自动解决 SSA 使用和所有 IR 语义问题。先用只读 walk 完成统计；修改/删除时根据设计使用安全的重写流程。</p>
+</section>
+<section class="chapter">
+<h2 id="10-patternrewriter-的边界">10. PatternRewriter 的边界</h2>
+<h3 id="它解决什么问题">它解决什么问题？</h3>
+<p>当你在编写编译变换时，常见任务不是“无条件创建一个 Operation”，而是：<strong>找到符合某个结构的 Operation，在满足条件时把它改写成另一种 IR</strong>。例如：</p>
+<pre><code class="language-mlir">%zero = arith.constant 0 : i32
+%sum = arith.addi %x, %zero : i32
+func.return %sum : i32
+</code></pre>
+<p>如果确认第二个 operand 确实是整数 0，那么 <code>%sum</code> 的值等于 <code>%x</code>。期望结果是让 return 直接使用 <code>%x</code>，并移除不再需要的 <code>arith.addi</code>：</p>
+<pre><code class="language-mlir">func.return %x : i32
+</code></pre>
+<p>这里要做的不只是删一行文本：原 Operation 可能有多个 SSA uses；删掉它前需要把这些 uses 改接到替代值；rewrite driver 也需要知道哪些 IR 节点被新增、替换、修改或删除，以便继续处理受影响的操作。<code>PatternRewriter</code> 是 Pattern 执行时使用的改写接口，它把这些修改通知给驱动器。</p>
+<h3 id="三个角色要分开">三个角色要分开</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>角色</th>
+<th>做什么</th>
+<th>类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Rewrite Pattern</strong></td>
+<td>描述“匹配什么 Operation、条件是什么、怎么改写”</td>
+<td>一条变换规则</td>
+</tr>
+<tr>
+<td><strong>PatternRewriter</strong></td>
+<td>提供创建、替换、删除、原地修改等接口，并向驱动器报告变化</td>
+<td>受跟踪的修改工具</td>
+</tr>
+<tr>
+<td><strong>Pattern driver</strong></td>
+<td>遍历 IR、挑选并应用规则；决定是否重访变化节点、何时停止</td>
+<td>规则执行引擎</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pattern 通常实现 <code>matchAndRewrite(root, rewriter)</code>：</p>
+<ol>
+<li>检查 root 是否符合模式及额外条件。</li>
+<li>若不匹配，返回 <code>failure()</code>，此时不能已经改动 IR。</li>
+<li>若匹配，使用传入的 <code>rewriter</code> 修改 IR。</li>
+<li>改写完成后返回 <code>success()</code>；必须“有修改才 success”，不能无变化却报告成功。</li>
+</ol>
+<p>概念伪代码（<code>isKnownZero</code> 是省略实现的示意 helper，不是可直接编译的完整 Pattern）：</p>
+<pre><code class="language-cpp">LogicalResult matchAndRewrite(arith::AddIOp op,
+                              PatternRewriter &amp;rewriter) const {
+  if (!isKnownZero(op.getRhs()))
+    return failure();
+
+  rewriter.replaceOp(op, op.getLhs());
+  return success();
+}
+</code></pre>
+<p><code>replaceOp(op, replacementValue)</code> 会把 root Operation 的结果替换为给定 Value，并移除 root。此例假定已正确证明 RHS 为 0，且替换值类型兼容。<strong>PatternRewriter 不负责证明代数变换正确</strong>；变换作者仍须证明语义等价，正确处理类型、副作用、溢出规则和使用关系。</p>
+<h3 id="为什么不直接-operase-或随手改-operand">为什么不直接 <code>op.erase()</code> 或随手改 operand？</h3>
+<p>Pattern driver 可能维护 worklist、遍历状态或其他依赖 IR 结构的状态。Pattern 内若绕开 rewriter 直接创建/删除/修改 Operation，driver 可能不知道 IR 已变化，后续处理就会漏掉新节点或继续使用失效状态。因此 MLIR 要求 Pattern 中的所有 IR 修改（包括创建）都经由传入的 <code>PatternRewriter</code>；不匹配时不能先改一部分再返回失败。<a href="https://mlir.llvm.org/docs/PatternRewriter/#matchandrewrite-implementation">Pattern Rewriter：Pattern restrictions</a></p>
+<p>常见接口包括：</p>
+<ul>
+<li><code>rewriter.create&lt;OpTy&gt;(...)</code>：创建并插入新 Operation。</li>
+<li><code>rewriter.replaceOp(...)</code> / <code>replaceOpWithNewOp(...)</code>：用 Value 或新 Operation 替换原 Operation。</li>
+<li><code>rewriter.eraseOp(...)</code>：删除无结果或所有结果都无 uses 的 Operation。</li>
+<li><code>rewriter.modifyOpInPlace(...)</code>：通过通知框架对 Operation 做原地修改。</li>
+</ul>
+<p>这些方法处理的是“如何让 IR 结构变化被正确报告和应用”的机制，不是安全性/等价性的自动证明。</p>
+<h3 id="它和-opbuilder-的关系">它和 OpBuilder 的关系</h3>
+<p><code>OpBuilder</code> 是一般的 IR 构造工具：你给它类型、Location、operands 和插入点，它创建 Operation。它适合初始化 IR、生成函数体等常规构造。</p>
+<p><code>PatternRewriter</code> 继承 <code>OpBuilder</code>，因此也能创建 Operation；它另外提供 rewrite 专用的替换、删除、原地修改和驱动通知接口。简单记忆：</p>
+<blockquote>
+<p>造初始 IR 通常用 OpBuilder；在 Pattern 里匹配并改变已有 IR，使用传入的 PatternRewriter。</p>
+</blockquote>
+<p>PatternRewriter 不是“另一个 Dialect”，也不是一个 pass。它是 Pattern 重写框架中的 API/对象。Pattern 集合要交给具体 driver 执行。<a href="https://mlir.llvm.org/docs/PatternRewriter/">MLIR Pattern Rewriting</a></p>
+<h3 id="driver-为什么重要">Driver 为什么重要？</h3>
+<p>定义 Pattern 不代表它会自动运行。需要把 Pattern 放进 <code>RewritePatternSet</code>，然后交给 driver。不同 driver 有不同遍历和重访策略：Greedy Pattern Rewrite Driver 会维护 worklist，并重复应用规则，直到达到不动点或迭代上限；它也是 canonicalization 使用的 driver。并非所有 driver 都会重新访问新建/替换的节点，所以要根据变换需求选择执行方式。<a href="https://mlir.llvm.org/docs/PatternRewriter/#pattern-application">Pattern Application 与 Greedy Driver</a></p>
+<p>例如，给 <code>mlir-opt</code> 的 <code>--canonicalize</code> 会运行框架中已注册的 canonicalization/fold 规则；它不会凭空推导任意 C++ 变换。自定义 Pattern 则需要由自定义 Pass 或其他 driver 收集并应用。</p>
+<h3 id="什么时候不用-patternrewriter">什么时候不用 PatternRewriter？</h3>
+<ul>
+<li><strong>只读统计/检查</strong>：用 walk，不需要 PatternRewriter。</li>
+<li><strong>从空白创建 IR</strong>：用 OpBuilder。</li>
+<li><strong>基于局部结构匹配和替换</strong>：用 Rewrite Pattern + PatternRewriter。</li>
+<li><strong>全局分析或多阶段转换</strong>：在 Pass 中组织分析/控制流程，需要局部改写时再调用 Pattern 机制；不要强行把整项工作塞成一个 pattern。</li>
+</ul>
+<p>第 11 章会真正实现 Pattern，并逐步连接 <code>RewritePatternSet</code>、driver、fold 和 canonicalization。本章先记住：Pattern 描述规则，PatternRewriter 执行并报告修改，driver 负责调度规则；这三者不可混为一谈。</p>
+</section>
+<section class="chapter">
+<h2 id="11-本章的结论分层">11. 本章的结论分层</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>检查</th>
+<th>能回答什么</th>
+<th>不能自动回答什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C++ 构建/链接</td>
+<td>代码与选定版本的 MLIR API、库能否构建链接</td>
+<td>生成的 IR 是否满足操作语义</td>
+</tr>
+<tr>
+<td><code>verify(module)</code></td>
+<td>已实现的 Operation、类型、Region 等 verifier 约束是否满足</td>
+<td>数值执行结果、所有动态输入行为都正确</td>
+</tr>
+<tr>
+<td>打印并重新解析</td>
+<td>文本序列化与解析是否往返成功</td>
+<td>自定义变换是否语义等价</td>
+</tr>
+<tr>
+<td>真实运行</td>
+<td>特定输入下程序实际得到什么结果</td>
+<td>所有输入正确或性能提升</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="本讲完成标准">本讲完成标准</h2>
+<ul>
+<li>能画出 <code>Module → Operation → Region → Block → Operation</code> 的容器层次，并说明 Value 不属于这条纯容器树。</li>
+<li>能区分 Operation result 和 Block argument 两种 Value 定义。</li>
+<li>能指出 Module 的所有者、通用指针/Value/wrapper 的非拥有属性，以及删除/Context 销毁带来的失效。</li>
+<li>能说明 DialectRegistry、MLIRContext、Dialect、Type/Attribute 的基本关系。</li>
+<li>能解释 OpBuilder 为什么需要插入点，以及 walk 时删除节点的风险。</li>
+<li>能在修改前检查 uses、类型、支配和 terminator 约束；知道模式化变换应使用 PatternRewriter。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="下一步练习">下一步练习</h2>
+<p>练习会依 README 第 09 章安排：先统计两条 <code>arith.addi</code> 和一条 <code>arith.muli</code>；再从完整 C++ 工程骨架构造 <code>i32</code> 参数加一的函数，验证并打印。答案表只要求填写关键代码位置和检查结果；工程构建若需 CMake，将提供与 LLVM/MLIR 22.1.8 匹配的完整文件和命令。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

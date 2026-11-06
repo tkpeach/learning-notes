@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2026-09 Learning Log</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">年月学习日志</div>
+    <h1>2026-09 Learning Log</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#2026-09-01">2026-09-01</a></li>
+      <li><a href="#2026-09-03">2026-09-03</a></li>
+      <li><a href="#2026-09-03-1">2026-09-03</a></li>
+      <li><a href="#2026-09-03-2">2026-09-03</a></li>
+      <li><a href="#2026-09-08">2026-09-08</a></li>
+      <li><a href="#2026-09-10">2026-09-10</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<h2 id="2026-09-01">2026-09-01</h2>
+<h3 id="c">C++</h3>
+<ol>
+<li>
+<p>value category
+lvalue: 有实体和地址，资源不允许转移
+xvalue：有实体和地址，资源允许转移
+prvalue: 值，没有实体和地址
+glvalue, rvalue</p>
+</li>
+<li>
+<p>auto 和 decltype
+auto: 与template&lt;typename T&gt; 中的匹配类似，是为了推断一个值的类型，区别在于auto可以推断成initialize_list类型</p>
+</li>
+</ol>
+<ol>
+<li>array/function 退化到pointer</li>
+<li>去除最外层const/valetile, 内层的会保留</li>
+<li>去除&amp;
+最后剩下的类型
+auto&amp;&amp; 会引用折叠，只有&amp;&amp; + &amp;&amp; -&gt; &amp;&amp;
+decltype: 查原始定义的类型</li>
+<li>decltype(var) 直接在AST上查找var定义的类型，不做修改
+2）decltype(expr) 根据expr类型，lvalue -&gt; T&amp;, prvalue -&gt; T, xvalue -&gt; T&amp;&amp;
+decltype(auto): 用decltype(expr)的方式推断auto</li>
+</ol>
+<ol start="3">
+<li>constructor</li>
+</ol>
+<ol>
+<li>3 rule
+析构函数、拷贝构造函数、拷贝赋值函数，在c++11之前需要一起考虑</li>
+<li>5 rule
+c++11 之后，析构函数、拷贝构造、拷贝赋值、移动构造、移动赋值一起考虑
+用户定义了析构/拷贝构造/拷贝赋值，编译器不再自动提供移动构造/赋值，包括提供<code>=default</code>这种默认
+注意移动构造添加noexcept，否则vector等可能为了异常安全，而选择在扩容等操作时，使用拷贝构造</li>
+<li>0 rule
+RAII管理，不写任何上述函数
+| 你声明          | implicit default ctor |  implicit copy ctor | implicit copy assign | implicit move ctor | implicit move assign |
+| ------------ | --------------------: | ------------------: | -------------------: | -----------------: | -------------------: |
+| 普通 ctor      |                     ❌ |                   ✅ |                    ✅ |                  ✅ |                    ✅ |
+| default ctor |                   你已有 |                   ✅ |                    ✅ |                  ✅ |                    ✅ |
+| copy ctor    |                     ❌ |                 你已有 |                    ✅ |                  ❌ |                    ❌ |
+| copy assign  | default ctor仍看有没有ctor |                   ✅ |                  你已有 |                  ❌ |                    ❌ |
+| move ctor    |                     ❌ | deleted / 不可正常 copy |          deleted/受影响 |                你已有 |                不自动生成 |
+| move assign  |      default ctor规则独立 |             copy受影响 |              copy受影响 |              不自动生成 |                  你已有 |
+| destructor   |      default ctor仍可隐式 |                   ✅ |                    ✅ |                  ❌ |                    ❌ |</li>
+</ol>
+</section>
+<section class="chapter">
+<h2 id="2026-09-03">2026-09-03</h2>
+<h3 id="llvm">LLVM</h3>
+<ol>
+<li>从Tree 到 DAG
+真实的IR组织无法是Tree，只能用DAG表示。实际上ISA中部分命令也无法用Tree表示，但是当前先不考虑
+1）将DAG在汇合节点split，强行分成多棵树，缺点是汇合点无法参与指令覆盖的优化
+2）将DAG在汇合节点duplicate，复制一份子树，这样汇合点可以参与优化，缺点是会导致子树重复生成指令
+3）把DAG看作Tree来遍历，在汇合点看nonterminal，如果一致则说明子树之间是一致的，可以接受；缺点是每个子树局部最优不一定是全局最优
+4）在3的基础上，汇合点位置进行代价评估，未详细学习
+5）LLVM使用：greedy DAG-to-DAG rewriting，TableGen 将 target descriptions 展开并生成 matcher，patterns 按 complexity/cost 等排序；找到一个 match 后就 greedily 选择并替换匹配 subgrap</li>
+<li>ISA 使用DAG
+指令产生多个输出，需要使用DAG，无法用Tree表示；另外的例子是SIMD，一个指令没有共同Root
+1）指令DAG拆分成Register Transfer（RT），分别都是Tree Pattern，分别匹配后再合并RT
+2）在1的基础上，形成多种RT合并组合，把指令替换做成conflict graph</li>
+<li>整体进化路线</li>
+</ol>
+<pre><code>Chapter 3
+
+Program Tree
+Machine Tree Pattern
+        ↓
+局部子问题独立
+        ↓
+DP / BURS
+
+
+Chapter 4.3
+
+Program DAG
+Machine Tree Pattern
+        ↓
+shared computation
+        ↓
+share / duplicate / fold
+        ↓
+一般 optimal selection NP-hard
+
+
+Chapter 4.4
+
+Program DAG
+Machine DAG/Multi-output Pattern
+        ↓
+除了 shared computation，
+还必须联合选择多个 observable effects
+        ↓
+RT splitting / recombination
+IP / CP / MWIS
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2026-09-03-1">2026-09-03</h2>
+<h3 id="llvm-1">LLVM</h3>
+<ol>
+<li>ISA 使用DAG 继续
+FRT，将指令表达拆分成Tree以及不能满足所有情况，FRT是一种更加丰富的指令描述
+可以描述包括指令在什么硬件上运行，什么寄存器组上运行，以及指令拆分成FRT之后产生的限制，等</li>
+</ol>
+<pre><code>| 字段    | 含义                                  |
+| ----- | ----------------------------------- |
+| `Op`  | 当前 DFG node 的 operation，例如 `+`, `*` |
+| `D`   | 结果最后落在哪里                            |
+| `U_i` | 每个 operand 从哪里取得                    |
+| `F`   | functional unit                     |
+| `C`   | cost，论文中主要是执行 cycle 数               |
+| `T`   | machine instruction **type**        |
+| `CS`  | 上述变量之间的约束                           |
+
+</code></pre>
+<p>FRT的拼接也不仅仅是一个指令选择问题，而是：</p>
+<pre><code>每个 operation 的：
+
+storage choice
+instruction-type choice
+FU choice
+cost choice
+virtual-intermediate choice
+
+全部先保持未定
+
+           ↓
+
+通过跨 operation 的
+transfer / virtual-storage / resource /
+instruction-type constraints
+
+           ↓
+
+最终形成普通 instructions
+或形成可以 compact 成 complex instruction 的 RT chain
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2026-09-03-2">2026-09-03</h2>
+<h3 id="llvm-2">LLVM</h3>
+<ol>
+<li>从DAG 到 graph
+DAG 无法表示环，也就只能在BB中进行识别，无法跨BB进行完整优化。加入环进行function级别优化，需要升级到一般graph表示。
+一般graph无法继续拆解成tree进行匹配，需要进行子树匹配
+1）一般穷举方法，将每一种子树匹配进行覆盖尝试，运算量过大，但是其他方法都是对穷举方法的运算量优化
+2）Ullmann：对每一个指令提供一个机器pattern，构造一个“pattern 节点 × program graph 节点”的候选矩阵：</li>
+</ol>
+<pre><code>             program nodes
+           n1 n2 n3 n4 n5 ...
+
+pattern p1  1  0  1  0  0
+pattern p2  0  1  0  1  0
+pattern p3  0  0  1  0  1
+</code></pre>
+<p>表示指令每一个part可以对应program中哪些指令，逐渐对被排除的指令选择进行删除
+3）VF2：强调“从一个已经匹配的局部区域向外扩展”，更换constraints的表达方式</p>
+<pre><code>Ullmann:
+pattern
+↓
+先维护“每个 pattern node 可以对应整个 program 中哪些 node”
+↓
+全局候选矩阵逐渐收缩
+
+
+VF2:
+pattern
+↓
+先绑定一小部分
+↓
+从当前 partial match 的边界向外长
+↓
+失败就 backtrack
+</code></pre>
+<p>4)所有以上方法都需要对最后剩余的constraints进行选择，covering表达保证没有遗漏，需要使用CP（未深入了解）
+5）CP的替代方案PBQP：graphic node连接增加cost matrix，主要适合：(未深入了解）</p>
+<pre><code>每个 node 选一个 choice
++
+node 本身有 cost
++
+edge 两端 choice combination 有 cost
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2026-09-08">2026-09-08</h2>
+<h3 id="llvm-3">LLVM</h3>
+<p>SelectionDAG实现</p>
+<ol>
+<li>构建
+逐个BB将IR转换为SDNode和SDValue
+SelectionDAGISel::SelectBasicBlock() 会遍历一个 LLVM IR basic block：</li>
+</ol>
+<pre><code>for (...) {
+    SDB-&gt;visit(*I);
+}
+</code></pre>
+<p>operator -&gt; SDNode，图的节点
+value -&gt; SDValue，图节点的输入/输入，edge上流动SDValue，type信息在Node中</p>
+<pre><code>SDValue = {
+    SDNode *Node;
+    unsigned ResNo;
+}
+</code></pre>
+<p>即：</p>
+<pre><code>哪个 node
++
+这个 node 的第几个 result
+</code></pre>
+<ol start="2">
+<li>特殊SDValue
+1）chain，表示值的依赖关系，MVT::Other 类型
+全 DAG 的副作用可达性/排序骨架</li>
+</ol>
+<pre><code>一个普通 load 可以抽象成：
+
+                  +---------+
+chain-in ───────→ |         | ─────→ result #0 : i32
+p        ───────→ |  LOAD   |
+                  |         | ─────→ result #1 : MVT::Other
+                  +---------+
+</code></pre>
+<p>其中 Entry node 的 opcode 是：
+ISD::EntryToken
+它是 chain DAG 的起点。</p>
+<p>2）glue，表示几个SDNode需要一起调度，MVT::Glue类型
+glue 基本上是线性的</p>
+<pre><code>|              | Chain               | Glue                               |
+| ------------ | ------------------- | ---------------------------------- |
+| 类型           | `MVT::Other`        | `MVT::Glue`                        |
+| 表达           | effect/order        | tight scheduling relation          |
+| 常见于          | load/store/call/ret | target-specific coupled operations |
+| 是否允许中间插其他节点  | 通常可以                | 通常不希望/被 grouped                    |
+| 是否可汇合        | 可以，`TokenFactor`    | 通常线性                               |
+| scheduler 含义 | dependency edge     | glued nodes 成一个 SUnit              |
+
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2026-09-10">2026-09-10</h2>
+<h3 id="c-template">C++ template</h3>
+<p>基础知识</p>
+<ol>
+<li>类中的函数也只有使用才被实例化，不是实例化类的时候同时实例化所有函数</li>
+<li>非类型参数，不能使用浮点数、class类型对象和内部链接对象（如string，后续展开）作为实参</li>
+<li>依赖模板参数的名称前添加关键字typename</li>
+</ol>
+<pre><code>template &lt;typename T&gt;
+class MyClass {
+    // 防止被解读为成员乘法
+    typename T::SubType * ptr;
+};
+</code></pre>
+<ol start="4">
+<li>一个模板本身可以作为模板参数，称之为模板的模板参数</li>
+</ol>
+<pre><code>template &lt;typename T,
+// 注意使用template关键字
+          template &lt;typename ELEM,
+// 注意不能缺少模板参数，即使有默认实参
+                    typename ALLOC = std::allocator&lt;ELEM&gt;&gt;
+// 注意class关键字
+                     class CONT == std::deque&gt;
+class Stack{
+    CONT&lt;T&gt; elems;
+};
+···
+
+### LLVM
+1. SelectionDAG整体流程图
+</code></pre>
+<p>LLVM IR
+↓
+SelectionDAGBuilder
+↓
+initial subject DAG
+↓
+Combine
+↓
+Type Legalization
+↓
+Combine
+↓
+Operation Legalization
+↓
+Combine
+↓
+────────────────────────────
+真正 instruction selection
+────────────────────────────
+↓
+DoInstructionSelection()
+↓
+Target::Select(Node)
+↓
+handwritten special cases
+或
+generated SelectCode(Node)
+↓
+root opcode dispatch
+↓
+structural/type/predicate matching
+↓
+ComplexPattern checks
+↓
+foldability checks
+↓
+Emit/Morph MachineSDNode
+↓
+replace old DAG uses
+↓
+selected Machine DAG</p>
+<pre><code>
+2. Combine: 对DAG进行简单优化，如常量传播，x+0=x，等，让其他pass专注于自己要做的事情
+3. Type Legalization：对于instruction无法处理的type进行处理，标注Custom，后续拆分等等
+4. Operation Legalization：对于type合法，operation整体不合法的情况处理，标注Custom
+5. Targer::Select
+1) 带有手写和TableGen的混合在一起
+2）所有Pattern会进行排序，按照顺序进行match
+3）没有其他约定的情况下，跨sharing node进行优化将不进行，也就是Node的use多于1个，就不能成为一个复杂指令的中间步骤被淹没，也就不会duplicate
+4）不同平台可以通过override LLVM的方法，实现对sharing node的处理，一般是把决策推迟到 MachineIR/MachineInstr 层，用 target scheduling model、critical path 和 resource pressure 做局部 alternative evaluation
+LLVM 里实际可取的实现方法按成熟度总结，我会推荐三层：
+
+</code></pre>
+<p>第一层：SelectionDAG matcher
+shared producer
+↓
+默认 hasOneUse
+↓
+不 duplicate</p>
+<pre><code>
+这是最便宜、最稳定的 baseline。X86 甚至自己的 IsProfitableToFold() 仍然首先直接拒绝 !N.hasOneUse()。
+
+更进一步：
+
+</code></pre>
+<p>第二层：all-users analysis
+shared producer
+↓
+分析所有 uses
+↓
+如果所有 uses 都可以一起转成复杂指令
+↓
+整体 contraction</p>
+<pre><code>
+AMDGPU 的 FMA/FMAD handling 是很好的现实例子。
+
+再进一步：
+
+</code></pre>
+<p>第三层：MachineCombiner
+已有 MachineInstr
+↓
+产生 alternative sequence
+↓
+真实 target scheduling model
+↓
+critical path
+resource pressure
+register pressure
+code size
+↓
+决定是否替换</p>
+<pre><code>
+AArch64 / PowerPC 都在使用这套机制。PowerPC甚至只在 aggressive optimization 下启用部分昂贵的 FMA MachineCombiner 逻辑
+5）chain和glue信息会在DAG中保留，直到scheduleing结束
+6) glue不会保证命令在优化后完全挨在一起，需要的话可以定制虚拟的instruction进行覆盖来实现
+
+
+## 2026-09-14
+
+### C++ template
+1. ADL Argument-Dependent LookUp
+对非限制名字的函数调用，根据实参类型，去所关联的class、namespace可以进行查找
+模板类型参数 A::X 也会带入对应关联 namespace
+</code></pre>
+<p>namespace A {
+struct X {};
+}</p>
+<p>namespace B {
+template&lt;class T&gt;
+struct Box {};
+}</p>
+<p>B::Box&lt;A::X&gt; b;
+foo(b);</p>
+<pre><code>如果普通 unqualified lookup 已经找到了某些类型的声明，ADL 会被抑制。例如找到：
+- class member；
+- block scope function；
+- 非 function/function template 的声明，例如变量。
+
+2. Two-phase name lookup
+不依赖模板参数的名字，在定义阶段查；依赖模板参数的名字，部分查找推迟到实例化阶段。
+</code></pre>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>情况</th>
+<th>主要 lookup 时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>普通非模板名字</td>
+<td>出现位置</td>
+</tr>
+<tr>
+<td>模板里的 non-dependent name</td>
+<td>template definition</td>
+</tr>
+<tr>
+<td>dependent qualified name</td>
+<td>主要到 instantiation 才完整确定</td>
+</tr>
+<tr>
+<td>dependent function call 的普通 lookup</td>
+<td>definition context</td>
+</tr>
+<tr>
+<td>dependent function call 的 ADL</td>
+<td>可受 instantiation type 影响</td>
+</tr>
+<tr>
+<td><code>typename</code></td>
+<td>告诉 parser dependent name 是类型</td>
+</tr>
+<tr>
+<td><code>template</code></td>
+<td>告诉 parser dependent member/name 是模板</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code>
+### LLVM
+1. GlobelISel
+用MIR表示，其中包含CFG，MathineInstr和vreg等，一个function可以完整表示（vs：SelectDAG 只能逐个BB表示）
+MathineInstr可以是相对抽象的，也可以是机器码，优化和lowering过程在同一个ir上完成，可以分开不同步骤
+MIR结构的简单表示：
+</code></pre>
+<p>MachineFunction
+│
+├── MachineBasicBlock bb0
+│    │
+│    ├── MachineInstr
+│    │      ├── opcode
+│    │      ├── MachineOperand
+│    │      ├── MachineOperand
+│    │      └── MachineMemOperand*
+│    │
+│    ├── MachineInstr
+│    │
+│    └── MachineInstr
+│
+├── MachineBasicBlock bb1
+│    └── ...
+│
+├── MachineRegisterInfo
+│    ├── virtual registers
+│    ├── register classes/banks/types
+│    └── def-use chains
+│
+├── MachineFrameInfo
+│
+└── target/subtarget information</p>
+<pre><code>其中MachineBasicBlock中的MachineInstr是一个有序的list，因此不再需要chain/glue等关系表示
+2. GlobelISel 基础原理
+仍然以单个MachineInster和greedy算法为中心，但是表示能力比SelectIDAG高级
+整体步骤：
+</code></pre>
+<p>Legalizer
+↓
+RegBankSelect
+↓
+InstructionSelect
+↓
+MachineCombiner
+↓
+Scheduler
+↓
+RA</p>
+<pre><code>representation scope = global / whole MachineFunction
+optimization scope = mostly local/greedy
+
+
+## 2026-09-15
+
+### LLVM
+
+GlobelISel
+通过多个轮次的Combine等方式，可以将部分决策后移，从而获得全局更优的结果，比如可以将critical path纳入考虑
+
+1. Pre-Legalizer Combiner
+防止Legalization destroys optimization opportunity
+</code></pre>
+<p>%x = G_ADD %a, 0</p>
+<pre><code>如果先拆64位，则优化反而复杂
+2. Post-Legalizer Combiner
+解决Legalizer带来的新pattern
+3. Post-RegBank / Bank-aware Combiner
+bank-aware optimization
+但是不能推翻RegBank的决策，仍然没有全局最优
+4. GICombiner
+MIR-level graph rewrite engine
+在某个信息层级重新调整 representation，给下一 phase 更好的输入
+未深入
+5. Pseudo + Late Expansion
+将暂时不决策的部分替换成Pseudo，在后续进行决策
+假设最终 target 有：
+
+</code></pre>
+<p>方案 A:
+2 instructions
+需要两个不同 registers</p>
+<p>方案 B:
+1 special instruction
+要求 operand/result 同一个 physreg</p>
+<pre><code>
+InstructionSelect 时：
+
+还没有 RA
+
+所以不知道：
+
+</code></pre>
+<p>same-register constraint</p>
+<p>最后是否容易满足。</p>
+<pre><code>
+如果现在就选 B：
+
+可能后来需要很多 copies
+
+。
+
+所以可以先：
+
+PSEUDO_OP
+
+等：
+
+</code></pre>
+<p>RA / register constraints</p>
+<pre><code>
+更清楚，再展开。
+
+6. MachineCombiner
+使用 machine trace metrics 来评估：
+
+</code></pre>
+<p>critical path
+resource depth</p>
+<pre><code>，避免 combine 让性能变坏
+部分重新打开 ISel 决策
+</code></pre>
+<p>多个 target instructions
+→ 更复杂 target instruction?</p>
+<pre><code>
+7. Post-RA Peephole / Optimization
+
+
+8. information timeline
+
+</code></pre>
+<p>IRTranslator
+│
+│ 知道：
+│ generic semantic / LLT / CFG / use-def
+│
+├── Pre-Legalizer Combiner
+│
+▼
+Legalizer
+│
+│ 新知道：
+│ 哪些 operation/type shape 可供 target 接受
+│
+├── Post-Legalizer Combiner
+│
+▼
+RegBankSelect
+│
+│ 新知道：
+│ register bank
+│
+├── Bank-aware combine
+│
+▼
+InstructionSelect
+│
+│ 新知道：
+│ concrete target opcode
+│ register-class constraints
+│
+├── MachineCombiner
+│
+▼
+Scheduler
+│
+│ 新知道：
+│ schedule / critical-path implications
+│
+▼
+RA
+│
+│ 新知道：
+│ physical register
+│ spill/copy
+│
+├── Post-RA peephole
+└── Post-RA scheduler</p>
+<pre><code>
+## 2026-09-17
+
+### MLIR
+MLIR: multi-level IR
+不同Dialect代表不同抽象层级，用Pass整体多次进行lowering，直到LLVMDialect，然后转成LLVM
+1. MLIR 整体结构
+1) Dialect: 方言，类似于namespace，用于表示一系列同一抽象层级的内容
+2) Operation：广义运算符，可以抽象层次很高
+3) Value， Type
+4) Attribute：针对特定操作，如constant，其具体值为其Attribute
+</code></pre>
+<p>MLIR framework
+│
+├── provides:
+│      Operation infrastructure
+│      SSA
+│      Type system infrastructure
+│      Attribute infrastructure
+│      Pass infrastructure
+│      Parser / Printer
+│      Verification
+│      Rewrite infrastructure
+│      ...
+│
+└── Dialects define:
+actual operations/types/attributes</p>
+<pre><code>
+2. Dialects
+在 MLIR Framework 上定义一套特定语义 vocabulary 的扩展
+同一个 .mlir 文件可以混合多个 Dialect
+部分官方Dialects
+linalg: 线性代数
+scf: Structured Control Flow, 明确表示 for、while、if 等结构化控制流。
+memref: 
+arith/func:
+
+3. mlir-opt
+MLIR 的通用 pass driver / testing tool。
+
+4. canonicalize
+对某个阶段ir进行整理，处理一些简单情况，使其规整
+
+1) fold：非常局部的修改，只看当前这个 operation
+2) RewritePattern：能力更强
+Pattern 可以匹配：
+</code></pre>
+<p>一个 operation
++
+它周围的 operation
++
+更大的 DAG 结构</p>
+<pre><code>然后：
+</code></pre>
+<p>创建新 operation
+替换旧 operation
+删除 operation
+重连 uses</p>
+<pre><code>
+5. Dialect Conversion
+ConversionTarget: 定义 conversion 成功条件
+加入legal op和illegal op，要求将所有illegal op全部转换掉
+Full conversion: 目标是所有 illegal op 必须全部消失。
+Partial conversion: 允许只转换当前关注的一部分，比如：`toy.double`
+
+6. LLVM Dialect
+在转换成LLVM之前，都要先转换到LLVM Dialect
+
+## 2026-09-24
+
+### GPU基础知识
+1. 基本架构
+SM/CU: Streaming Multiprocessor/Compute Unit, 计算核心,GPU 是很多 SM/CU 并排组成的，但是与CPU核心不同，带有shared memory，register file等，register file较大，为了支持大量SIMT
+里面通常包含
+</code></pre>
+<p>SM / CU
+│
+├── warp/wave scheduler
+├── register file
+├── shared/local memory
+├── ALU / SIMD lanes
+├── load/store units
+├── special function units
+└── ...</p>
+<pre><code>wrap/wavefront: 硬件调度/执行组；这些 warp 共享 SM 里的物理执行单元。计算核心中使用大量wrap，每个wrap内部有固定数量的threads，这些threads使用相同的控制命令进行多个ALU流水线运行，wrap切换很便宜，通过多wrap并行实现latency hiding。
+相关概念：
+共享发射：warp 中很多线程共享一个 instruction issue，发射的是同一条指令
+分支发散：共享发射的执行组遇到不同控制流，只能用 mask 分阶段执行
+lane: 一条向量/SIMT 指令同时处理多个线程数据时，其中一份数据对应的一条“执行槽”。可以一次运行的多条硬件通路，根据输入寄存器和统一的命令，执行ALU，通常wrap中thead数量多于lane数量，比如32thread8lane，则一个控制命令会拆成4个子命令分别执行
+wrap中thread数量大于lane数量，原因是节省控制逻辑硬件数量，让更多theads使用共享发射。
+scheduler: warps 被静态分给这些 scheduler；每个 scheduler 每个 issue 时刻从自己负责的 ready warps 中选择一个
+</code></pre>
+<pre><code>                 SM
+                  │
+    ┌─────────────┼─────────────┐
+    │             │             │
+</code></pre>
+<p>scheduler0      scheduler1     scheduler2 ...
+│                │
+W0 W4 W8...      W1 W5 W9...
+│                │
+找ready warp      找ready warp
+↓                ↓
+issue            issue</p>
+<pre><code>Scoreboard: SM/CU 内部的 warp scheduler + scoreboard（记分牌）/dependency tracking hardware 在每个周期判断：这个 warp 的下一条指令，现在是否具备发射条件
+根据编译后的依赖信息，记录依赖是否已经满足，提供指令发射依据
+
+2. 运行调度
+一个 SM 里可以同时 resident 几十个 warp，但每个时钟周期只有少数 warp 的指令会被 issue；其余 warp 的状态留在片上寄存器中等待。
+SM/CU挑选ready的wrap，并查看ALU资源是否满足，对都能满足的wrap指令发射，wrap自身管理状态（resident、ready、executing）
+保证每个周期总能找到一些可以算的 warp，提高并行效率
+theads运行中始终保持自己的状态：
+</code></pre>
+<pre><code>                    SM
+</code></pre>
+<p>┌────────────────────────────────────────┐
+│                                        │
+│ Register File                          │
+│ ┌───────────────────────────────────┐  │
+│ │ 所有 resident threads 的 registers │  │
+│ └───────────────────────────────────┘  │
+│                                        │
+│ Warp state                             │
+│ ┌───────────────────────────────────┐  │
+│ │ PC / mask / scoreboard / state    │  │
+│ └───────────────────────────────────┘  │
+│                                        │
+│ Warp schedulers                        │
+│                                        │
+│ FP / INT / LDST / Tensor units         │
+│                                        │
+└────────────────────────────────────────┘</p>
+<pre><code>
+指令发射过程：
+</code></pre>
+<p>编译器
+│
+│ 生成机器指令
+│ 明确 register use/def
+│ 插入必要同步/调度信息
+↓
+机器代码
+│
+↓
+GPU硬件运行
+│
+├─ scoreboard：
+│    哪些结果已经 ready？
+│
+├─ active mask：
+│    当前哪些 threads 有效？
+│
+├─ resource tracking：
+│    FP/INT/LDST pipeline 是否可用？
+│
+└─ warp scheduler：
+从 eligible warp 中挑一个/几个
+↓
+issue</p>
+<pre><code>
+coalescing: 一个 warp/wave 里多个线程同时访问 global memory 时，GPU 会尽量把这些线程的多个地址请求，合并成尽可能少的内存 transaction。主要是 GPU 硬件 memory subsystem完成。
+
+
+## 2026-09-28
+
+### c++ template
+1. 一个使用点
+</code></pre>
+<p>template &lt;typename E, int N&gt;
+void f(E (&amp;)[N];</p>
+<pre><code>
+f 是一个函数模板，它的参数是“对一个长度为 N、元素类型为 E 的数组的引用”。
+这里给`&amp;`添加括号，是防止与E连接在一起变成引用的数组
+
+### c++
+1. lambda 递归函数写法
+1) c++23:
+</code></pre>
+<p>auto f = [&amp;](this auto&amp;&amp; self, arg) -&gt;void {
+self.f(next_arg)
+}</p>
+<pre><code>2) 一般：
+</code></pre>
+<p>auto f = [&amp;](f&amp;&amp; self, arg) -&gt; void {
+self.f(next_arg);
+}</p>
+<p>f(f, a);</p>
+<pre><code>其中lambda的参数auto导致产生了generic lambda，可以认为等价为：
+</code></pre>
+<p>struct __Lambda {
+template&lt;class T&gt;
+void operator()(T&amp;&amp; self, int n) const {
+if (n == 0)
+return;
+self(self, n - 1);
+}
+};</p>
+<pre><code>在函数使用位置模板实例化，注意是函数模板，不是类模板
+C++20 可以直接写：
+</code></pre>
+<p>auto f = []&lt;class T&gt;(T x) {
+return x;
+};</p>
+<pre><code>#) 方便使用：
+</code></pre>
+<p>std::function&lt;void(arg_type)&gt; f;</p>
+<p>auto f = [&amp;](arg) -&gt; void {
+f_impl.f(next_arg);
+}</p>
+<p>f(a);</p>
+<pre><code>std::function涉及 type erasure，可能有间接调用、额外存储，某些情况下还有堆分配，因此如果是性能敏感代码不应该使用
+</code></pre>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

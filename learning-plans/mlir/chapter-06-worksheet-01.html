@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 06 章答题稿 01：函数、符号与 signless 整数</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 06 章答题稿 01：函数、符号与 signless 整数</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#a-函数符号与-ssa-值">A. 函数符号与 SSA 值</a></li>
+      <li><a href="#b-比较同一位模式的两种解释">B. 比较同一位模式的两种解释</a></li>
+      <li><a href="#c-类型属性结果快速区分">C. 类型/属性/结果快速区分</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>请填关键词、类型或预测结果即可。本答题稿先考察结构和语义预测；工具实际执行状态单独记录。</p>
+</section>
+<section class="chapter">
+<h2 id="a-函数符号与-ssa-值">A. 函数符号与 SSA 值</h2>
+<pre><code class="language-mlir">module {
+  func.func @inc(%x: i32) -&gt; i32 {
+    %one = arith.constant 1 : i32
+    %result = arith.addi %x, %one : i32
+    return %result : i32
+  }
+
+  func.func @caller(%x: i32) -&gt; i32 {
+    %result = func.call @inc(%x) : (i32) -&gt; i32
+    return %result : i32
+  }
+}
+</code></pre>
+<ul>
+<li>定义 <code>@inc</code> 的 Operation：func.func</li>
+<li><code>func.call</code> 中的 <code>@inc</code> 是 SymbolRef 还是 SSA 值？SymbolRef</li>
+<li>调用参数 <code>%x</code> 是 SymbolRef 还是 SSA 值？SSA 值</li>
+<li><code>func.call</code> 返回的 SSA Result 名：%result ；Result Type：i32</li>
+<li><code>%one</code> 的定义来源：arith.constant；常量 Attribute：1；Type：i32</li>
+<li>如果把调用目标改成 <code>@missing</code>，应检查的问题：SymbolRef无法查找到符号</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="b-比较同一位模式的两种解释">B. 比较同一位模式的两种解释</h2>
+<pre><code class="language-mlir">%minus1 = arith.constant -1 : i32
+%one = arith.constant 1 : i32
+%signed = arith.cmpi slt, %minus1, %one : i32
+%unsigned = arith.cmpi ult, %minus1, %one : i32
+</code></pre>
+<ul>
+<li><code>i32</code> 本身固定表示有符号还是无符号？有符号</li>
+<li><code>slt</code>（signed less-than）比较结果预测：true</li>
+<li><code>ult</code>（unsigned less-than）比较结果预测：false</li>
+<li><code>-1</code> 的 i32 二进制位模式（可写十六进制）：0xFFFFFFFF</li>
+<li>unsigned 解释下 <code>%minus1</code> 对应的十进制数：0xFFFFFFFF的十进制</li>
+<li>两个比较结果为什么不同？%minus1按照有符号/无符号解释</li>
+<li>比较操作的结果类型：boolean</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="c-类型属性结果快速区分">C. 类型/属性/结果快速区分</h2>
+<p>在 <code>%signed = arith.cmpi slt, %minus1, %one : i32</code> 中：</p>
+<ul>
+<li>Operation：arith.cmpi</li>
+<li>Predicate Attribute：slt</li>
+<li>Operand：arith.cmpi</li>
+<li>Result：signed</li>
+<li>Result Type：boolean</li>
+</ul>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

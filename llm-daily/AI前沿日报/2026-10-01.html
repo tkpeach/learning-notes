@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-10-01</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a></p>
+    <div class="eyebrow">AI 前沿日报 · 历史阅读</div>
+    <h1>AI 前沿日报｜2026-10-01</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#今日总览">今日总览</a></li>
+      <li><a href="#业界进展">业界进展</a></li>
+      <li><a href="#系统与编译器进展">系统与编译器进展</a></li>
+      <li><a href="#github-高价值项目洞察">GitHub 高价值项目洞察</a></li>
+      <li><a href="#科研进展">科研进展</a></li>
+      <li><a href="#本期最值得关注">本期最值得关注</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p id="part-13" class="part-label">Part 1/3</p>
+</section>
+<section class="chapter">
+<h2 id="今日总览">今日总览</h2>
+<p>北京时间 9 月 30 日至 10 月 1 日，值得投入的新增内容集中在 Agent 运行时与异构加速器的工程验证。<a href="https://pytorch.org/blog/from-upstream-changes-to-downstream-confidence-inside-torch-spyres-integration-with-pytorch-crcr/">Torch Spyre 的 PyTorch CRCR 实践</a>说明下游硬件后端如何把上游变更变成可归因、可复现的测试信号；<a href="https://github.com/NVIDIA/NeMo-Relay">NVIDIA NeMo Relay</a>则提供跨 Agent 框架的执行边界和原始事件流。两者都把“看见结果”推进到“知道结果由什么链路产生”，但公开证据仍各有边界。</p>
+</section>
+<section class="chapter">
+<h2 id="业界进展">业界进展</h2>
+<p>本窗口该部分无重要新增。</p>
+<p id="part-23" class="part-label">Part 2/3</p>
+</section>
+<section class="chapter">
+<h2 id="系统与编译器进展">系统与编译器进展</h2>
+<h4 id="pytorch-crcr--torch-spyre异构后端的测试选择必须与真实执行闭环">PyTorch CRCR × Torch Spyre：异构后端的测试选择必须与真实执行闭环</h4>
+<p><strong>质量：A｜重要性：中｜Personal Utility：极高。</strong> 9 月 30 日，<a href="https://pytorch.org/blog/from-upstream-changes-to-downstream-confidence-inside-torch-spyres-integration-with-pytorch-crcr/">PyTorch 官方技术复盘</a>介绍 IBM 的 Torch Spyre 如何接入 Cross-Repository CI Relay（CRCR），达到 L2：上游提交触发下游 CI，结果回传 PyTorch CI HUD。CRCR 解决的是派发与汇报；真正困难的是后端、PyTorch 核心、测试集三者都在变化时，决定哪些测试应在该硬件上通过，并把失败归因到确定的提交与构建。相对“复制一份上游测试并维护跳过名单”的常见做法，这里把<strong>测试选择、参数适配和失败证据</strong>保存在可审阅配置中。</p>
+<p><strong>方法与证据。</strong> 团队先按后端实际扩展点缩小测试树，再建立含符号、文件、测试摘要和 embedding 的检索索引；第二阶段读取后端实现与算子支持信息，逐例建议 <code>mandatory_success</code> 或 <code>skip</code>，最后在真实硬件上根据运行日志重新分桶。算子到测试的映射由 eager 路径的 <code>TorchDispatchMode</code> 和编译路径的 <code>TORCH_LOGS</code> 捕获，但作者明确指出“调用了该算子”不足以证明整例可运行，因为测试还可能依赖其他能力。PyTorch 2.13 升到 2.14 时，团队报告只需重新审视约 <strong>4,000 个变化测试</strong>，而非全量数万例；这是测试筛选工作量的案例数字，不是 CI 总耗时或覆盖率提升。测试配置以 YAML 表达默认策略、必过/预期失败/严格预期失败/跳过，以及 dtype、op、shape 的局部调整；collection 阶段处理 <code>@ops</code>、<code>@modules</code>、<code>@dtypes</code>，保持上游测试源码不变。每个分桶理由写回配置注释，让 Agent 的建议接受人工审阅。公开的 <a href="https://github.com/torch-spyre/torch-spyre">Torch Spyre 仓库</a>含后端与测试框架，但实际构建仍需 IBM Spyre 开发栈，独立复跑门槛高。</p>
+<p><strong>边界与实践价值。</strong> 文章还揭示了几处容易误判的主路径：回调要绑定同一 matrix job 的 <code>check_run_id</code>；PyTorchBot 的 <code>Merged</code> 标签可能晚于 dispatch；nightly 不经 CRCR 派发、release 要手动触发且 HUD 暂无专门视图。作者建议记录精确 SHA、wheel、运行环境与逐例结果，并采用“构建一次、并行测试多次”来避免不同 job 测了不同工件。这些是可迁移的 CI 设计，而非 Spyre 性能已获跨硬件证明；文中的 Agent 筛选准确率、漏测率和完整成本尚无独立量化，通用框架也仍待上游化。<strong>建议投入：深入学习（半天～2 天）。先读 CRCR 的 dispatch/callback 契约，再逐项检查自己维护的编译器或加速器 CI：测试集合是否可审计、未知新测试的默认行为是否明确、失败能否复现到 SHA 与工件。</strong></p>
+</section>
+<section class="chapter">
+<h2 id="github-高价值项目洞察">GitHub 高价值项目洞察</h2>
+<h4 id="nvidianemo-relay把-agent-轨迹和执行策略放在同一生命周期边界"><a href="https://github.com/NVIDIA/NeMo-Relay">NVIDIA/NeMo-Relay</a>：把 Agent 轨迹和执行策略放在同一生命周期边界</h4>
+<p><strong>质量：A｜重要性：中｜Evidence Maturity：M1｜Personal Utility：高。</strong> NVIDIA 于 9 月 30 日发布相关技术介绍；项目本身此前已存在，最新可确认的正式 release 为 9 月 28 日的 <a href="https://github.com/NVIDIA/NeMo-Relay/releases">v0.9.3</a>。它的增量不是再做一个轨迹展示界面，而是让 run、turn、tool、LLM call 和 subagent 有父子作用域与清理边界，工具/模型调用经过同一 middleware，再由同一事件流导出原始 ATOF JSONL、规范化 ATIF 轨迹或 OpenTelemetry。这样的分层使“记录到什么”与“允许做什么”可以在调用边界核对：中间件可阻断、清洗、路由或重试，事件则用于复盘与评测。仓库提供 Rust、Python、Node 的核心实现、示例、文档与测试；Go/C FFI 仍标为实验性，CLI 优化能力也取决于宿主支持。</p>
+<p><strong>可验证路径与限制。</strong> <a href="https://github.com/NVIDIA/NeMo-Relay#quick-start-cli">官方 README</a>给出 <code>nemo-relay codex -- exec ...</code> 和 Claude Code 包装路径，并要求同时检查 <code>.nemo-relay/atof/events.jsonl</code> 与 <code>.nemo-relay/atif/*.json</code>：若只有原始事件而没有 LLM span，模型流量可能没走 Relay gateway；若没有 ATIF，需先检查 turn/session 是否真正结束。Codex 的 <code>Stop</code> hook 会生成 turn 快照，但当前生成 schema 不安装 <code>SessionEnd</code>，桌面版还有额外限制。这些失败判据比“能启动 wrapper”更有用。仓库已具完整代码与集成文档，因而质量可评 A；但跨 harness 的事件语义一致性、额外延迟和策略绕过率仍缺独立基准，不能据此宣称所有 Agent 行为都被完整捕获。<strong>建议投入：立即学习（1～3 小时）。先读 scope/event/exporter 的关系，再在无敏感数据的小任务中核对原始 ATOF 与 ATIF 是否覆盖实际 tool/LLM 调用；若计划做 Agent 审计，再测试宿主 hook 与 gateway 不可达时的失败行为。</strong></p>
+<p id="part-33" class="part-label">Part 3/3</p>
+</section>
+<section class="chapter">
+<h2 id="科研进展">科研进展</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<section class="chapter">
+<h2 id="本期最值得关注">本期最值得关注</h2>
+<ol>
+<li><strong>Torch Spyre 的 CRCR 工程实践：深入学习。</strong> 它给出了可迁移的“上游变化 → 下游筛选 → 真机运行 → 可归因反馈”链路。优先理解测试分桶的默认行为、逐例证据与工件锁定，再用自己的 CI 失败案例检验这些设计。</li>
+<li><strong>NeMo Relay：立即学习。</strong> 若正在构建或评估 Agent，先用小型真实运行核对原始事件、归一轨迹与策略调用之间是否一致；要特别验证缺失 LLM span 时的诊断路径。</li>
+</ol>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

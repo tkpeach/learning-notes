@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 08 章集中练习：Tensor、MemRef 与 Affine</title>
+  <link rel="stylesheet" href="../../../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../../../README.md">仓库首页</a> · <a href="../../README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 08 章集中练习：Tensor、MemRef 与 Affine</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-tensor更新前后的值">1. Tensor：更新前后的值</a></li>
+      <li><a href="#2-memref写入与生命周期">2. MemRef：写入与生命周期</a></li>
+      <li><a href="#3-affine-map输入分类与求值">3. Affine map：输入分类与求值</a></li>
+      <li><a href="#4-验证记录">4. 验证记录</a></li>
+      <li><a href="#5-本章验收">5. 本章验收</a></li>
+      <li><a href="#导师核对与验证记录2026-10-10">导师核对与验证记录（2026-10-10）</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>填写关键结论即可；不用抄写题目。可以直接编辑本文件。配套 MLIR 文件位于本目录：<code>01_tensor.mlir</code>、<code>02_memref.mlir</code>、<code>03_affine.mlir</code>。</p>
+</section>
+<section class="chapter">
+<h2 id="1-tensor更新前后的值">1. Tensor：更新前后的值</h2>
+<p>运行 <code>01_tensor.mlir</code> 后，手工沿 SSA 值追踪：</p>
+<pre><code class="language-text">%t 表示：tensor初始化结果
+%t2 表示：tensor修改后结果
+返回的 %old = 1，%new = 9
+tensor.insert 是否改写了 %t？没有；理由：SSA不能多次赋值
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2-memref写入与生命周期">2. MemRef：写入与生命周期</h2>
+<p>运行 <code>02_memref.mlir</code> 后填写：</p>
+<pre><code class="language-text">第一次 store 后的两个元素：1, ?
+第二次 store 后的两个元素：1, 2
+第三次 store 后的两个元素：9, 2
+load 读到：9
+memref.store 是否产生 SSA 结果 / 新 memref？false
+读取发生在 dealloc 之前吗？是；为什么需要注意顺序？dealloc后读取会产生undefined behavior
+与 tensor.insert 最关键的语义差别：tensor相关为赋值语义，memref为直接操作存储
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="3-affine-map输入分类与求值">3. Affine map：输入分类与求值</h2>
+<p>对应 <code>03_affine.mlir</code>：</p>
+<pre><code class="language-text">d0、d1 绑定到：%i、%j
+s0 绑定到：%N
+当 %i=2、%j=3、%N=10 时，结果为：24
+%N 必须是编译期常数吗？false；这里称为 symbol 的原因：可以带入替换
+</code></pre>
+<p>判断下面表达式能否放进普通 affine expression，并简述原因：</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>表达式</th>
+<th>合法？</th>
+<th>一句话理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2*d0 + d1 + 3</code></td>
+<td>是</td>
+<td>____</td>
+</tr>
+<tr>
+<td><code>d0*d1</code></td>
+<td>否</td>
+<td>____</td>
+</tr>
+<tr>
+<td><code>d0 floordiv 4</code></td>
+<td>是</td>
+<td>____</td>
+</tr>
+<tr>
+<td><code>d0 floordiv s0</code></td>
+<td>否</td>
+<td>____</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="4-验证记录">4. 验证记录</h2>
+<p>按环境记录使用 LLVM/MLIR 22.1.8。执行目录为仓库根目录：</p>
+<pre><code class="language-sh">mlir-opt --verify-each learning-plans/mlir/exercises/chapter-08/01_tensor.mlir -o /dev/null
+mlir-opt --verify-each learning-plans/mlir/exercises/chapter-08/02_memref.mlir -o /dev/null
+mlir-opt --verify-each learning-plans/mlir/exercises/chapter-08/03_affine.mlir -o /dev/null
+</code></pre>
+<p>如果当前终端没加载 PATH，可将 <code>mlir-opt</code> 换为 <code>/opt/homebrew/opt/llvm@22/bin/mlir-opt</code>。</p>
+<pre><code class="language-text">三个命令退出码：0 / 0 / 0
+这是哪一层验证（解析验证 / Pass 变换 / 数值执行 / 性能测量）：解析验证
+它能证明：mlir格式正确
+它不能单独证明：功能与预期一致
+</code></pre>
+<p>语义预期（尚不等于执行结果）：Tensor 返回 <code>(1, 9)</code>；MemRef load 读到 <code>9</code>；Affine 输入 <code>2,3,10</code> 时计算 <code>24</code>。若需要报告真实数值，必须实际执行程序并记录运行工具和输出；<code>mlir-opt --verify-each</code> 只负责解析/验证此处的 IR。</p>
+</section>
+<section class="chapter">
+<h2 id="5-本章验收">5. 本章验收</h2>
+<pre><code class="language-text">Tensor 是在构造新值还是原地修改？构造新值
+MemRef 的 store 对什么产生影响？存储
+shape 描述什么；layout/stride 描述什么？shape描述tensor/mem维度数量和每一维大小，layout/stride 描述引用如何计算下标
+verifier 通过为什么不等于证明所有索引运行时都安全？这里只是静态的安全，无法完全检查所有可能输入
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="导师核对与验证记录2026-10-10">导师核对与验证记录（2026-10-10）</h2>
+<ul>
+<li>三个文件都由本机 MLIR 22.1.8 的 <code>mlir-opt --verify-each</code> 验证通过，退出码分别为 <code>0 / 0 / 0</code>。这是解析与 IR verifier 检查，不是函数数值执行。</li>
+<li>Tensor：<code>%t</code> 是 <code>[1,2]</code>，<code>%t2</code> 是 <code>[9,2]</code>；返回语义值为 <code>(1,9)</code>。<code>tensor.insert</code> 创建新 SSA 值，所以原 <code>%t</code> 仍可读取。你对 SSA 不能重定义的解释正确；可补上“插入操作的结果绑定到另一个 SSA 名 <code>%t2</code>”。</li>
+<li>MemRef：第一次 store 后第 1 项为 <code>1</code>，第 2 项尚未初始化；不能把它当作一个确定的 <code>?</code> 数值读取或使用，不过这个示例后续在读取前已将第 2 项初始化。第二次后为 <code>[1,2]</code>，第三次后为 <code>[9,2]</code>，load 得到 <code>9</code>。<code>store</code> 没有 SSA 结果；它写入 <code>%m</code> 指向的存储。load 在 dealloc 之前，顺序正确；释放后继续访问该分配的内存会导致未定义行为。</li>
+<li>MemRef 与 Tensor 的措辞建议：Tensor 操作表达“产生新的不可变值”；MemRef store 表达“写入可变内存”。“Tensor 是赋值语义”容易与变量赋值混淆。</li>
+<li>Affine：<code>d0/d1</code> 绑定 <code>%i/%j</code>，<code>s0</code> 绑定 <code>%N</code>；代入 <code>2,3,10</code> 得 <code>2 + 3*4 + 10 = 24</code>。<code>%N</code> 不必为编译期常量；它作为当前分析区域内不随迭代坐标变化的参数。常数也可以是 symbol，但 symbol 的核心含义是这种参数角色，而不只是“可以替换”。</li>
+<li>表达式判断全部正确：<code>2*d0+d1+3</code> 合法（变量只乘常数并相加）；<code>d0*d1</code> 不合法（变量与变量相乘）；<code>d0 floordiv 4</code> 合法（正整数常量除数）；<code>d0 floordiv s0</code> 不属于普通 affine expression（除数不是正整数常量）。</li>
+<li>验收补充：shape 给出 rank（维度个数）和每维 extent；layout/stride 给出逻辑坐标如何映射到线性存储位置。Verifier 检查 IR 规则，但对未知的动态索引通常不能证明每次运行都在边界内。</li>
+</ul>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

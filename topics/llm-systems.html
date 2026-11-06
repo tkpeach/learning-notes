@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LLM Systems</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">主题笔记</div>
+    <h1>LLM Systems</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#deepseek-harness">DeepSeek Harness</a></li>
+      <li><a href="#jalapeño">Jalapeño</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<h2 id="deepseek-harness">DeepSeek Harness</h2>
+<p>插件：基于Service，通过配置inject声明依赖关系；默认提供的插件中AgentLoop依赖于tools等基础功能插件。</p>
+<p>生命周期：提供了一套类似RAII的生命周期管理，插件实例关联一个Fiber，通过<code>effect()</code>初始化资源，<code>effect()</code>返回一个用于资源销毁的函数，在Fiber unload时候销毁相应资源。</p>
+<p>Context: 通过mixin代理管理Service, Event等, 管理插件。</p>
+<p>Event: on, waterfall, emit, parallel等多种事件插入机制，供插件使用。</p>
+<p>AgentLoop: 是一个插件，同时也是一个抽象类的具体实现，全局只能有一个类似的Loop插件。</p>
+</section>
+<section class="chapter">
+<h2 id="jalapeño">Jalapeño</h2>
+<p>OpenAI 设计的专为LLM推理优化的芯片，仅用于推理，不考虑训练、图形等。</p>
+<p>core slice设计了local HBM，让设计尽量达到大量内存在local，减少搬移；同时减少整体shared mem带来的带宽无法充分利用的问题。</p>
+<p>collective fabric 是一条专门为“多个计算单元协同交换数据”设计的通信快速路径，为AllReduce设计，可以在硬件上走单独的通道，原来的相关优化是软件上的。</p>
+<p>如MoE场景下，不同core slice存储不同Experts，对应权重固定在local。</p>
+<p>编程分层，相关复杂度通过API包装（无具体披露内容）。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

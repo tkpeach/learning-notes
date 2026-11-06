@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第 05 章答题稿 01：Operation、Value 与 def-use</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">MLIR · 专题学习</div>
+    <h1>第 05 章答题稿 01：Operation、Value 与 def-use</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#a-结构层级">A. 结构层级</a></li>
+      <li><a href="#b-operation-各部分">B. Operation 各部分</a></li>
+      <li><a href="#c-定义与使用">C. 定义与使用</a></li>
+      <li><a href="#d-名称与值">D. 名称与值</a></li>
+      <li><a href="#e-本段自检">E. 本段自检</a></li>
+      <li><a href="#检查反馈按反馈修订上面的答案">检查反馈（按反馈修订上面的答案）</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>请直接在“作答”栏补关键词或短句。示例和提示已提供；不用重抄题目。完成后把文档保存，告诉我已完成，或直接粘贴答案。</p>
+</section>
+<section class="chapter">
+<h2 id="a-结构层级">A. 结构层级</h2>
+<p>贯穿示例：</p>
+<pre><code class="language-mlir">module {
+  func.func @compute(%x: i32) -&gt; i32 {
+    %a = arith.addi %x, %x : i32
+    %b = arith.muli %a, %x : i32
+    return %b : i32
+  }
+}
+</code></pre>
+<p>提示：从外向内填写 Operation → Region → Block；函数体 Block 中还有参数和操作。</p>
+<ul>
+<li><code>module</code> 的直接内容：Block</li>
+<li><code>func.func</code> 持有：Operation</li>
+<li>函数体 Block 参数：%x</li>
+<li>函数体 Block 中的操作（按顺序）：arith.addi, arith.muli</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="b-operation-各部分">B. Operation 各部分</h2>
+<p>提示：Operand 是输入位置；Result 是 SSA 结果；常量字面值属于 Attribute；Type 标注值的类型。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>IR</th>
+<th>Operation 名</th>
+<th>Operands</th>
+<th>Results</th>
+<th>Type</th>
+<th>显式 Attribute</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>%a = arith.addi %x, %x : i32</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>%c1 = arith.constant 1 : i32</code></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>Location</code> 的作用（一句话）：题目中好像没有Location，但是Location应该是保存了debug信息</p>
+</section>
+<section class="chapter">
+<h2 id="c-定义与使用">C. 定义与使用</h2>
+<p>提示：每个 Operand 位置算一次使用；同一个值出现在两个参数位置，就算两次。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>SSA 值</th>
+<th>定义来源</th>
+<th>使用位置</th>
+<th>使用次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>%x</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>%a</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>%b</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>在 <code>arith.addi %x, %x</code> 中，<code>%x</code> 是几个 use？2个</p>
+</section>
+<section class="chapter">
+<h2 id="d-名称与值">D. 名称与值</h2>
+<ul>
+<li><code>%c1</code> 这个文本名称对应：Operand（提示：MLIR IR 中的值实体）</li>
+<li>后续操作要使用常量操作的结果，引用：%c1（提示：带 <code>%</code> 的 SSA 名称）</li>
+<li>消费端直接引用 Attribute <code>1</code>，还是引用常量操作的 Result？常量操作的 Result</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="e-本段自检">E. 本段自检</h2>
+<p>用一句话说明：为什么“一个 SSA 值只定义一次”不代表它只能使用一次？</p>
+<p>作答：SSA值定义一次是为了方便后续优化，使用没有这个限制</p>
+</section>
+<section class="chapter">
+<h2 id="检查反馈按反馈修订上面的答案">检查反馈（按反馈修订上面的答案）</h2>
+<ul>
+<li>A：<code>module</code> 的直接内容是 Region（module body），Block 位于 Region 内；<code>func.func</code> 持有 Region；函数体操作顺序还要包含最后的 <code>return</code>。</li>
+<li>B、C：目前表格仍空着，请补齐。可只写关键字和计数。</li>
+<li>C：Location 可提供源码位置，用于诊断、追踪等；它不等同于“调试信息”，也不一定在普通文本输出中显示。</li>
+<li>D：<code>%c1</code> 对应 SSA Value；Operand 是操作中引用 Value 的输入位置。两者相关但不是同一概念。</li>
+<li>E：关键理由是“一次定义”约束定义次数，没有约束使用次数；同一 SSA Value 可以流向多个 Operand/use。SSA 有利于分析和优化是它的好处，不是 use 次数限制的原因。</li>
+</ul>
+<h3 id="修订作答只改需要修改或补充的项目">修订作答（只改需要修改或补充的项目）</h3>
+<ul>
+<li>A <code>module</code> 直接内容：Region ；<code>func.func</code> 持有：Region ；函数体操作：arith.addi, arith.muli</li>
+<li>B <code>arith.addi</code>：Operands %x, %x ；Result %a ；Type i32 ；显式 Attribute 无</li>
+<li>B <code>arith.constant</code>：Operands 无 ；Result %c1 ；Type i32 ；显式 Attribute 1</li>
+<li>B Location：源码位置信息</li>
+<li>C <code>%x</code>：定义来源 函数参数 ；使用位置 arith.addi operands；次数 2</li>
+<li>C <code>%a</code>：定义来源 %a = arith.addi %x, %x : i32 ；使用位置 arith.muli operand；次数 1</li>
+<li>C <code>%b</code>：定义来源 %b = arith.muli %a, %x : i32 ；使用位置 return operand；次数 1</li>
+<li>D <code>%c1</code> 对应的 IR 实体：Value</li>
+<li>E 一次定义、可多次使用的原因：SSA值定义一次是为了方便后续优化，使用没有这个限制</li>
+</ul>
+<h3 id="复核结果">复核结果</h3>
+<ul>
+<li>A 修订时仍漏了 <code>return</code>；函数体 Block 的完整操作顺序是 <code>arith.addi</code>、<code>arith.muli</code>、<code>return</code>。</li>
+<li>C <code>%x</code> 还被 <code>arith.muli</code> 使用一次，因此总计 3 次：<code>arith.addi</code> 的两个 Operand 位置，以及 <code>arith.muli</code> 的一个 Operand 位置。</li>
+<li>其余修订项正确。E 可进一步精确表述为：SSA 规定每个值只有一个定义，但允许该值被任意多个 Operand 位置引用；便于优化是 SSA 的优势之一。</li>
+</ul>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

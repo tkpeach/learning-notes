@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compiler &amp; LLVM</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">主题笔记</div>
+    <h1>Compiler &amp; LLVM</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#llvm-工具">LLVM 工具</a></li>
+      <li><a href="#ssa-生成">SSA 生成</a></li>
+      <li><a href="#dominance">Dominance</a></li>
+      <li><a href="#tablegen">TableGen</a></li>
+      <li><a href="#instruction-selection">Instruction Selection</a></li>
+      <li><a href="#selectiondag">SelectionDAG</a></li>
+      <li><a href="#globalisel">GlobalISel</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<h2 id="llvm-工具">LLVM 工具</h2>
+<ul>
+<li>clang: <code>-emit-llvm -S</code> 生成IR; <code>-Xlang -ast-dump</code></li>
+<li>llvm -ccl</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="ssa-生成">SSA 生成</h2>
+<h3 id="经典方法">经典方法</h3>
+<p>Dominate Tree -&gt; Donimate Frontier (Donimate 关系破裂位置，也即边缘）-&gt; 创建phi -&gt; rename</p>
+<h3 id="优化方法-lazy-backward">优化方法 Lazy, Backward</h3>
+<p>创建map: <code>M[var][BB] = val/phi</code> -&gt; read var -&gt; 多个前驱，则创建phi，从每个前驱read var。</p>
+<ul>
+<li>防止phi产生循环：多个前驱下先创建 <code>M[var][BB] = phi</code>，再查找每个前驱。</li>
+<li>BB unsealed 也可以做，也即生成AST过程中生成IR，对unsealed ir产生空phi，前驱生成后加入phi。</li>
+</ul>
+<p>优点：可以直接产生直接消除的phi，对汇合后没有被读取的phi可以直接不生成。</p>
+<pre><code>AST / bytecode -&gt; generate instruction -&gt; SSA CFG under construction -&gt; use(x) -&gt; readVariable(x, B)
+
+current definition exists -&gt; return it
+unsealed block -&gt; incomplete φ
+one predecessor -&gt; recurse
+multiple predecessors -&gt; φ(read(x,p1), read(x,p2), ...) -&gt; remove trivial φ
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="dominance">Dominance</h2>
+<ul>
+<li>Dominant Tree(DT): 优化常用。</li>
+<li>Dominant Frontier。</li>
+<li>反Dominant。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="tablegen">TableGen</h2>
+<p>生成inc文件用于LLVM后续，包含多个records。</p>
+<p>第一步：前端解析成records规则。</p>
+<p>第二步：不同后段可以分别使用规则，指导不同阶段内容。</p>
+<p><code>build/bin/llvm-tblgen RISCV.td --print-records</code>：<code>--print-records</code>生成records用于查看。</p>
+<p><code>build/bin/llvm-tblgen RISCV.td -gen-instr-info</code>：<code>-gen-instr-info</code>生成Target相关信息，需要td文件中带有Target。</p>
+<h3 id="语法">语法</h3>
+<ul>
+<li>class: 类似template</li>
+<li>def: 生成class实例，后续生成records</li>
+<li>let: 修改class内默认值</li>
+<li>multiclass: 生成一系列def的template</li>
+<li>defm: 生成一系列def</li>
+<li>bits&lt;N&gt;: 多个bit</li>
+<li>a{31,10}: 截取</li>
+<li>dag: operator + arguments，frontend做记录，由backend解读</li>
+</ul>
+<pre><code>class Instr&lt;bits&lt;4&gt; op, string desc&gt; {
+bits&lt;4&gt; opcode=op;
+string name=desc;
+}
+multiclass RegInstr {
+def rr : Instr&lt;0b1111,
+&quot;rr&quot;&gt;;
+def rm : Instr&lt;0b0000,
+&quot;rm&quot;&gt;;
+}
+defm MyBackend
+_
+:RegInstr;
+</code></pre>
+<h3 id="完整流程">完整流程</h3>
+<pre><code>XXX.td -&gt; TGLexer / TGParser -&gt; RecordKeeper
+  -&gt; Instruction Records / Register Records / Pattern Records / ...
+  -&gt; 不同 TableGen backend
+  -&gt; InstrInfoEmitter / RegisterInfoEmitter / DAGISelEmitter / GlobalISelEmitter / AsmMatcherEmitter / ...
+  -&gt; XXXGen*.inc -&gt; LLVM C++代码 #include
+</code></pre>
+<h3 id="pattern--pat">Pattern / Pat</h3>
+<pre><code>let Pattern = [(set GPR:$rd, (Op GPR:$rs1, GPR:$rs2))];
+</code></pre>
+<ul>
+<li>整理成Matcher。</li>
+<li>读取所有Matcher，匹配指令生成。</li>
+</ul>
+<p><code>-gen-instr-info</code>：主要生成“这条机器指令是什么”。</p>
+<p><code>-gen-dag-isel</code>：主要生成“什么时候选择这条机器指令”。</p>
+</section>
+<section class="chapter">
+<h2 id="instruction-selection">Instruction Selection</h2>
+<p>Instruction Selection（指令选择）解决的是：给定一段 target-independent IR，以及目标 CPU 的 ISA，选择一组语义等价的目标机器指令来实现这段 IR，并尽量让最终代码更好。</p>
+<p>在编译器中的位置：</p>
+<pre><code>Source -&gt; Frontend -&gt; IR -&gt; Optimizer -&gt; Instruction Selection
+-&gt; Instruction Scheduling -&gt; Register Allocation -&gt; Assembly / Machine Code
+</code></pre>
+<h3 id="建模">建模</h3>
+<ul>
+<li>Macro Expansion：按照最简单的指令先做生成，然后合并。</li>
+<li>Tree Covering: 抽象命令组织成树状，每个节点枚举可能的covering及对应children子树cost之和，用DP算法。</li>
+<li>DAG: 现实IR很少能用Tree表示，比如一个变量（节点）被不同位置使用，DAG表示范围变大，NP hard。</li>
+<li>Graph: DAG表示限制仍然很多，如跨BB，需要使用一般Graph，NP hard。</li>
+</ul>
+<h3 id="tree-covering">Tree Covering</h3>
+<p>从叶子节点开始计算，增加nonterminal，作为不同使用位置（machine grammar）的标志，从而将一个复杂指令拆分成多个（逻辑上，非物理）的简单指令。</p>
+<p>nonterminal 不是 IR node。它是 grammar 给一个 subtree 附加的“语义状态”。理解成：如果父 instruction 要使用这个 subtree，那么这个 subtree 能以什么形式交付结果？</p>
+<p>如 <code>add（*addr+offset，reg)</code> 可以拆分成一个目标r的add和一个目标mem的add，从而在匹配时候可以从mem或reg达到最终的add。</p>
+<p>进一步的，将部分计算过程放置在编译器生成阶段，也就是在tablegen的td中，描述从不同目标到不同目标的增量代价，编译期间直接查表代替临时计算。</p>
+<p>假设 compiler 正在编译：</p>
+<pre><code>add(mul(a,b),c)
+
+mul node:
+cost[r] = 1
+cost[m] = 0
+
+add node:
+try ADD:  1 + child0.cost[r] + child1.cost[r] = 2
+try MADD: 1 + child0.cost[m] + child1.cost[r] = 1
+</code></pre>
+<p>也就是说：这些 arithmetic cost calculations 发生在“编译用户程序”的时候。</p>
+<h3 id="从-tree-到-dag">从 Tree 到 DAG</h3>
+<p>真实的IR组织无法是Tree，只能用DAG表示。实际上ISA中部分命令也无法用Tree表示，但是当前先不考虑。</p>
+<ul>
+<li>Split：将DAG在汇合节点split，强行分成多棵树，缺点是汇合点无法参与指令覆盖的优化。</li>
+<li>Duplicate：将DAG在汇合节点duplicate，复制一份子树，这样汇合点可以参与优化，缺点是会导致子树重复生成指令。</li>
+<li>将DAG看作Tree来遍历：在汇合点看nonterminal，如果一致则说明子树之间是一致的，可以接受；缺点是每个子树局部最优不一定是全局最优。</li>
+<li>在上一步的基础上，汇合点位置进行代价评估，未详细学习。</li>
+<li>LLVM使用：greedy DAG-to-DAG rewriting，TableGen 将 target descriptions 展开并生成 matcher，patterns 按 complexity/cost 等排序；找到一个 match 后就 greedily 选择并替换匹配 subgrap。</li>
+</ul>
+<h3 id="isa-使用-dag">ISA 使用 DAG</h3>
+<p>指令产生多个输出，需要使用DAG，无法用Tree表示；另外的例子是SIMD，一个指令没有共同Root。</p>
+<ul>
+<li>指令DAG拆分成Register Transfer（RT），分别都是Tree Pattern，分别匹配后再合并RT。</li>
+<li>在上述基础上，形成多种RT合并组合，把指令替换做成conflict graph。</li>
+</ul>
+<h3 id="整体进化路线">整体进化路线</h3>
+<pre><code>Chapter 3
+Program Tree / Machine Tree Pattern
+局部子问题独立 -&gt; DP / BURS
+
+Chapter 4.3
+Program DAG / Machine Tree Pattern
+shared computation -&gt; share / duplicate / fold -&gt; 一般 optimal selection NP-hard
+
+Chapter 4.4
+Program DAG / Machine DAG/Multi-output Pattern
+除了 shared computation，还必须联合选择多个 observable effects
+RT splitting / recombination -&gt; IP / CP / MWIS
+</code></pre>
+<h3 id="frt">FRT</h3>
+<p>FRT，将指令表达拆分成Tree以及不能满足所有情况，FRT是一种更加丰富的指令描述。</p>
+<p>可以描述包括指令在什么硬件上运行，什么寄存器组上运行，以及指令拆分成FRT之后产生的限制，等。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Op</code></td>
+<td>当前 DFG node 的 operation，例如 <code>+</code>, <code>*</code></td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>结果最后落在哪里</td>
+</tr>
+<tr>
+<td><code>U_i</code></td>
+<td>每个 operand 从哪里取得</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>functional unit</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>cost，论文中主要是执行 cycle 数</td>
+</tr>
+<tr>
+<td><code>T</code></td>
+<td>machine instruction <strong>type</strong></td>
+</tr>
+<tr>
+<td><code>CS</code></td>
+<td>上述变量之间的约束</td>
+</tr>
+</tbody>
+</table></div>
+<p>FRT的拼接也不仅仅是一个指令选择问题，而是：</p>
+<pre><code>每个 operation 的：storage choice / instruction-type choice / FU choice / cost choice / virtual-intermediate choice
+全部先保持未定
+通过跨 operation 的 transfer / virtual-storage / resource / instruction-type constraints
+最终形成普通 instructions 或形成可以 compact 成 complex instruction 的 RT chain
+</code></pre>
+<h3 id="从-dag-到-graph">从 DAG 到 graph</h3>
+<p>DAG 无法表示环，也就只能在BB中进行识别，无法跨BB进行完整优化。加入环进行function级别优化，需要升级到一般graph表示。</p>
+<p>一般graph无法继续拆解成tree进行匹配，需要进行子树匹配。</p>
+<ul>
+<li>一般穷举方法：将每一种子树匹配进行覆盖尝试，运算量过大，但是其他方法都是对穷举方法的运算量优化。</li>
+<li>Ullmann：对每一个指令提供一个机器pattern，构造一个“pattern 节点 × program graph 节点”的候选矩阵：</li>
+</ul>
+<pre><code>             program nodes
+           n1 n2 n3 n4 n5 ...
+pattern p1  1  0  1  0  0
+pattern p2  0  1  0  1  0
+pattern p3  0  0  1  0  1
+</code></pre>
+<p>表示指令每一个part可以对应program中哪些指令，逐渐对被排除的指令选择进行删除。</p>
+<ul>
+<li>VF2：强调“从一个已经匹配的局部区域向外扩展”，更换constraints的表达方式。</li>
+</ul>
+<pre><code>Ullmann: 维护“每个 pattern node 可以对应整个 program 中哪些 node”，全局候选矩阵逐渐收缩。
+VF2: 先绑定一小部分，从当前 partial match 的边界向外长，失败就 backtrack。
+</code></pre>
+<ul>
+<li>所有以上方法都需要对最后剩余的constraints进行选择，covering表达保证没有遗漏，需要使用CP（未深入了解）。</li>
+<li>CP的替代方案PBQP：graphic node连接增加cost matrix，主要适合：（未深入了解）</li>
+</ul>
+<pre><code>每个 node 选一个 choice
++
+node 本身有 cost
++
+edge 两端 choice combination 有 cost
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="selectiondag">SelectionDAG</h2>
+<h3 id="构建">构建</h3>
+<p>逐个BB将IR转换为SDNode和SDValue。</p>
+<p><code>SelectionDAGISel::SelectBasicBlock()</code> 会遍历一个 LLVM IR basic block：</p>
+<pre><code>for (...) {
+    SDB-&gt;visit(*I);
+}
+</code></pre>
+<p>operator -&gt; SDNode，图的节点。</p>
+<p>value -&gt; SDValue，图节点的输入/输入，edge上流动SDValue，type信息在Node中。</p>
+<pre><code>SDValue = {
+    SDNode *Node;
+    unsigned ResNo;
+}
+</code></pre>
+<p>即：</p>
+<pre><code>哪个 node
++
+这个 node 的第几个 result
+</code></pre>
+<h3 id="特殊-sdvalue">特殊 SDValue</h3>
+<h4 id="chain">Chain</h4>
+<p>chain，表示值的依赖关系，MVT::Other 类型。</p>
+<p>全 DAG 的副作用可达性/排序骨架。</p>
+<p>一个普通 load 可以抽象成：</p>
+<pre><code>                  +---------+
+chain-in ───────→ |         | ─────→ result #0 : i32
+p        ───────→ |  LOAD   |
+                  |         | ─────→ result #1 : MVT::Other
+                  +---------+
+</code></pre>
+<p>其中 Entry node 的 opcode 是：<code>ISD::EntryToken</code>。它是 chain DAG 的起点。</p>
+<h4 id="glue">Glue</h4>
+<p>glue，表示几个SDNode需要一起调度，MVT::Glue类型。</p>
+<p>glue 基本上是线性的。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th></th>
+<th>Chain</th>
+<th>Glue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>类型</td>
+<td><code>MVT::Other</code></td>
+<td><code>MVT::Glue</code></td>
+</tr>
+<tr>
+<td>表达</td>
+<td>effect/order</td>
+<td>tight scheduling relation</td>
+</tr>
+<tr>
+<td>常见于</td>
+<td>load/store/call/ret</td>
+<td>target-specific coupled operations</td>
+</tr>
+<tr>
+<td>是否允许中间插其他节点</td>
+<td>通常可以</td>
+<td>通常不希望/被 grouped</td>
+</tr>
+<tr>
+<td>是否可汇合</td>
+<td>可以，<code>TokenFactor</code></td>
+<td>通常线性</td>
+</tr>
+<tr>
+<td>scheduler 含义</td>
+<td>dependency edge</td>
+<td>glued nodes 成一个 SUnit</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="整体流程">整体流程</h3>
+<pre><code>LLVM IR -&gt; SelectionDAGBuilder -&gt; initial subject DAG -&gt; Combine
+-&gt; Type Legalization -&gt; Combine -&gt; Operation Legalization -&gt; Combine
+-&gt; 真正 instruction selection -&gt; DoInstructionSelection() -&gt; Target::Select(Node)
+-&gt; handwritten special cases 或 generated SelectCode(Node) -&gt; root opcode dispatch
+-&gt; structural/type/predicate matching -&gt; ComplexPattern checks -&gt; foldability checks
+-&gt; Emit/Morph MachineSDNode -&gt; replace old DAG uses -&gt; selected Machine DAG
+</code></pre>
+<h4 id="各阶段职责">各阶段职责</h4>
+<ul>
+<li>Combine: 对DAG进行简单优化，如常量传播，x+0=x，等，让其他pass专注于自己要做的事情。</li>
+<li>Type Legalization：对于instruction无法处理的type进行处理，标注Custom，后续拆分等等。</li>
+<li>Operation Legalization：对于type合法，operation整体不合法的情况处理，标注Custom。</li>
+</ul>
+<h4 id="targerselect">Targer::Select</h4>
+<ul>
+<li>带有手写和TableGen的混合在一起。</li>
+<li>所有Pattern会进行排序，按照顺序进行match。</li>
+<li>没有其他约定的情况下，跨sharing node进行优化将不进行，也就是Node的use多于1个，就不能成为一个复杂指令的中间步骤被淹没，也就不会duplicate。</li>
+<li>不同平台可以通过override LLVM的方法，实现对sharing node的处理，一般是把决策推迟到 MachineIR/MachineInstr 层，用 target scheduling model、critical path 和 resource pressure 做局部 alternative evaluation。</li>
+</ul>
+<pre><code>第一层：SelectionDAG matcher
+shared producer -&gt; 默认 hasOneUse -&gt; 不 duplicate
+</code></pre>
+<p>这是最便宜、最稳定的 baseline。X86 甚至自己的 IsProfitableToFold() 仍然首先直接拒绝 <code>!N.hasOneUse()</code>。</p>
+<pre><code>第二层：all-users analysis
+shared producer -&gt; 分析所有 uses -&gt; 如果所有 uses 都可以一起转成复杂指令 -&gt; 整体 contraction
+</code></pre>
+<p>AMDGPU 的 FMA/FMAD handling 是很好的现实例子。</p>
+<pre><code>第三层：MachineCombiner
+已有 MachineInstr -&gt; 产生 alternative sequence -&gt; 真实 target scheduling model
+-&gt; critical path / resource pressure / register pressure / code size -&gt; 决定是否替换
+</code></pre>
+<p>AArch64 / PowerPC 都在使用这套机制。PowerPC甚至只在 aggressive optimization 下启用部分昂贵的 FMA MachineCombiner 逻辑。</p>
+<ol start="5">
+<li>chain和glue信息会在DAG中保留，直到scheduleing结束。</li>
+<li>glue不会保证命令在优化后完全挨在一起，需要的话可以定制虚拟的instruction进行覆盖来实现。</li>
+</ol>
+</section>
+<section class="chapter">
+<h2 id="globalisel">GlobalISel</h2>
+<h3 id="表示">表示</h3>
+<p>用MIR表示，其中包含CFG，MathineInstr和vreg等，一个function可以完整表示（vs：SelectDAG 只能逐个BB表示）。</p>
+<p>MathineInstr可以是相对抽象的，也可以是机器码，优化和lowering过程在同一个ir上完成，可以分开不同步骤。</p>
+<pre><code>MachineFunction
+├── MachineBasicBlock bb0
+│    ├── MachineInstr
+│    │      ├── opcode
+│    │      ├── MachineOperand
+│    │      ├── MachineOperand
+│    │      └── MachineMemOperand*
+│    ├── MachineInstr
+│    └── MachineInstr
+├── MachineBasicBlock bb1
+│    └── ...
+├── MachineRegisterInfo
+│    ├── virtual registers
+│    ├── register classes/banks/types
+│    └── def-use chains
+├── MachineFrameInfo
+└── target/subtarget information
+</code></pre>
+<p>其中MachineBasicBlock中的MachineInstr是一个有序的list，因此不再需要chain/glue等关系表示。</p>
+<h3 id="基础原理">基础原理</h3>
+<p>仍然以单个MachineInster和greedy算法为中心，但是表示能力比SelectIDAG高级。</p>
+<pre><code>Legalizer -&gt; RegBankSelect -&gt; InstructionSelect -&gt; MachineCombiner -&gt; Scheduler -&gt; RA
+</code></pre>
+<p>representation scope = global / whole MachineFunction</p>
+<p>optimization scope = mostly local/greedy</p>
+<h3 id="决策后移与-combiner">决策后移与 Combiner</h3>
+<p>通过多个轮次的Combine等方式，可以将部分决策后移，从而获得全局更优的结果，比如可以将critical path纳入考虑。</p>
+<h4 id="pre-legalizer-combiner">Pre-Legalizer Combiner</h4>
+<p>防止Legalization destroys optimization opportunity。</p>
+<pre><code>%x = G_ADD %a, 0
+</code></pre>
+<p>如果先拆64位，则优化反而复杂。</p>
+<h4 id="post-legalizer-combiner">Post-Legalizer Combiner</h4>
+<p>解决Legalizer带来的新pattern。</p>
+<h4 id="post-regbank--bank-aware-combiner">Post-RegBank / Bank-aware Combiner</h4>
+<p>bank-aware optimization。</p>
+<p>但是不能推翻RegBank的决策，仍然没有全局最优。</p>
+<h4 id="gicombiner">GICombiner</h4>
+<p>MIR-level graph rewrite engine。</p>
+<p>在某个信息层级重新调整 representation，给下一 phase 更好的输入。</p>
+<p>未深入。</p>
+<h4 id="pseudo--late-expansion">Pseudo + Late Expansion</h4>
+<p>将暂时不决策的部分替换成Pseudo，在后续进行决策。</p>
+<p>假设最终 target 有：</p>
+<pre><code>方案 A:
+2 instructions
+需要两个不同 registers
+
+方案 B:
+1 special instruction
+要求 operand/result 同一个 physreg
+</code></pre>
+<p>InstructionSelect 时还没有 RA，所以不知道：</p>
+<pre><code>same-register constraint
+
+最后是否容易满足。
+</code></pre>
+<p>如果现在就选 B：可能后来需要很多 copies。</p>
+<p>所以可以先：<code>PSEUDO_OP</code>。</p>
+<p>等 <code>RA / register constraints</code> 更清楚，再展开。</p>
+<h4 id="machinecombiner">MachineCombiner</h4>
+<p>使用 machine trace metrics 来评估：</p>
+<pre><code>critical path
+resource depth
+</code></pre>
+<p>避免 combine 让性能变坏。</p>
+<p>部分重新打开 ISel 决策：</p>
+<pre><code>多个 target instructions
+→ 更复杂 target instruction?
+</code></pre>
+<h4 id="post-ra-peephole--optimization">Post-RA Peephole / Optimization</h4>
+<h4 id="information-timeline">information timeline</h4>
+<pre><code>IRTranslator
+│
+│ 知道：
+│ generic semantic / LLT / CFG / use-def
+│
+├── Pre-Legalizer Combiner
+│
+▼
+Legalizer
+│
+│ 新知道：
+│ 哪些 operation/type shape 可供 target 接受
+│
+├── Post-Legalizer Combiner
+│
+▼
+RegBankSelect
+│
+│ 新知道：
+│ register bank
+│
+├── Bank-aware combine
+│
+▼
+InstructionSelect
+│
+│ 新知道：
+│ concrete target opcode
+│ register-class constraints
+│
+├── MachineCombiner
+│
+▼
+Scheduler
+│
+│ 新知道：
+│ schedule / critical-path implications
+│
+▼
+RA
+│
+│ 新知道：
+│ physical register
+│ spill/copy
+│
+├── Post-RA peephole
+└── Post-RA scheduler
+</code></pre>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

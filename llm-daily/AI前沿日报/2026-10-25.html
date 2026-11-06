@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-10-25</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a></p>
+    <div class="eyebrow">AI 前沿日报 · 历史阅读</div>
+    <h1>AI 前沿日报｜2026-10-25</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#今日总览">今日总览</a></li>
+      <li><a href="#业界进展">业界进展</a></li>
+      <li><a href="#系统与编译器进展">系统与编译器进展</a></li>
+      <li><a href="#github-高价值项目洞察">GitHub 高价值项目洞察</a></li>
+      <li><a href="#科研进展">科研进展</a></li>
+      <li><a href="#本期最值得关注">本期最值得关注</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p id="part-13" class="part-label">Part 1/3</p>
+</section>
+<section class="chapter">
+<h2 id="今日总览">今日总览</h2>
+<p>今天优先学习两项系统方法：<strong>TensorRT 把构建路线变成可搜索、可验证的优化空间</strong>；<strong>vLLM 用 PCP、DCP 和分层 KV 管理处理 GLM-5.3 的长上下文瓶颈</strong>。前者适合练习编译优化实验设计，后者适合建立计算、常驻内存与通信之间的整体判断。</p>
+<p>模型方面，<strong>Kimi K3.1 Pro 已可通过产品和 API 使用，完整权重仍待发布</strong>；速度、价格和能力应分开评估。Agent 安全方面，OpenAI 与 Claude 的新技术说明都值得读：隔离边界、凭据路径和外发检查，需要分别验证。</p>
+</section>
+<section class="chapter">
+<h2 id="业界进展">业界进展</h2>
+<h3 id="kimi-k31-pro先验证任务成本等待权重补全架构证据">Kimi K3.1 Pro：先验证任务成本，等待权重补全架构证据</h3>
+<p><strong>质量：B｜重要性：高｜Personal Utility：高</strong><br />
+<strong>日期：技术博客索引标注 10-24；Kimi Code 中文更新记录为 10-23。</strong></p>
+<p>中文文档确认 K3.1 Pro 已接入 Kimi Code，提供标准和 Highspeed 两档，支持约 1M 上下文；官方计划在 <strong>11 月 4 日前开放完整权重</strong>。因此当前可以评估托管服务，尚不能把此次发布称为权重已经开源。文档称 Highspeed 在保持同等质量时快 2～3 倍，这仍是官方主张。<a href="https://www.kimi.com/code/docs/kimi-code/whats-new.html">中文更新说明</a></p>
+<p>技术博客将它描述为对 K3 进一步后训练的 3T 级模型，重点包括长程编码、工具使用和专业任务。Terminal-Bench 4 的 65.7 分使用 Claude Code harness，其他成绩的 harness、预算和工具条件并不完全相同；内部长程任务改善也不能直接代替外部复现。现有材料没有充分披露训练算力、完整架构与可复跑权重，因而目前最稳妥的判断是“值得对照测试的能力升级”。<a href="https://www.kimi.com/en/blog/kimi-k3-1-pro">官方技术博客</a></p>
+<p><strong>成本变化更容易核对，但仍需算到完整任务。</strong> 国内官方价格页列出：标准版每百万 tokens 输入 ¥13、输出 ¥68、缓存命中 ¥1.3；Highspeed 为 ¥26、¥136、¥1.3。旧 K3 输入 ¥20、输出 ¥100。标准版名义输入、输出费率分别降低约 35%、32%，不代表一次修复任务也降低相同比例：推理 tokens、失败重试和缓存命中都会改变账单。不同官方页面对默认推理档位的描述还有差异，实际使用宜显式记录请求档位。<a href="https://www.kimi.com/resources/kimi-k3-1-pro-pricing">中文定价与计费说明</a></p>
+<p><strong>建议投入：立即学习，1～3 小时。</strong> 用同一组真实代码任务、同一 harness、工具权限和预算，对比旧 K3、标准版与 Highspeed。至少记录测试通过率、完成时长、总输出用量、缓存用量和失败后返工次数。先回答“快在哪里、是否更容易一次完成”，再判断价格优势；1M 上下文也应单独测试长输入定位能力，不能由窗口上限推断可靠性。权重发布后再研究架构与自部署成本，现阶段不值得根据混合口径榜单更换整套工作流。</p>
+<h3 id="claude-duet凭据隔离之外还要检查动作和外发数据">Claude Duet：凭据隔离之外，还要检查动作和外发数据</h3>
+<p><strong>质量：B｜重要性：高｜Personal Utility：高</strong><br />
+<strong>日期：10-23，新增安全技术说明；Duet 预览本身此前已介绍。</strong></p>
+<p>新说明公开了几个可学习的边界：执行动作前由独立检查判断是否符合用户意图；外发内容另做敏感信息检查；连接服务的真实凭据留在代理侧，Agent 工作机器只持有占位符；浏览器位于单独虚拟机。网页正文仍会回到 Agent，因此浏览器隔离不能单独消除提示注入。关闭某个连接也不等于清除此前已经保存的记忆。<a href="https://claude.com/resources/articles/claude-duet-safety-privacy-and-security">官方安全说明</a></p>
+<p>这些设计把“允许访问数据”和“允许将数据发往某处”拆成两个判断，适合用于审视自己的 Agent。证据边界也很明确：产品仍处研究预览，分类器可能误判；官方称有外部渗透测试，但该文没有给出可供独立检查的完整报告或统一绕过率，不能据此认定端到端安全已经得到证明。</p>
+<p><strong>建议投入：立即学习，1～3 小时。</strong> 画出模型、执行机、浏览器、凭据代理与目标服务之间的数据流，标明哪里能读到什么。再为一个工作流写三组用例：正常请求、网页注入、看似合理但超出授权的动作。尤其检查断开连接、删除记忆和撤销 token 是否属于不同操作；边界清楚比单一的“有沙箱”标签更有判断价值。</p>
+<p id="part-23" class="part-label">Part 2/3</p>
+</section>
+<section class="chapter">
+<h2 id="系统与编译器进展">系统与编译器进展</h2>
+<h3 id="tensorrt-global-performance-tuner把默认构建路线变成受约束的搜索基线">TensorRT Global Performance Tuner：把默认构建路线变成受约束的搜索基线</h3>
+<p><strong>质量：A｜重要性：高｜Personal Utility：极高｜证据成熟度：M1</strong><br />
+<strong>日期：两篇技术解释发布于 10-23，此前未报的补充；不是今天首次发布 TensorRT 11.1。</strong></p>
+<p>TensorRT 的性能取决于融合、图改写、代码生成和 tactic 等相互影响的选择。Global Performance Tuner 将部分内部选择暴露为 build route，使同一网络能尝试不同可达构建路线。它扩展了默认启发式的搜索范围，builder 仍负责约束和底层选择。作者展示的十个工作负载改善约为 1.14～1.63 倍，属于官方测量；文章不足以支持任意模型或硬件上的统一收益承诺。<a href="https://developer.nvidia.com/blog/scaling-nvidia-tensorrt-performance-optimization-beyond-a-single-build-route-with-the-global-performance-tuner-part-1/">原理说明 Part 1</a></p>
+<p><strong>核心方法是建立外层实验循环。</strong> <code>fast</code> 从默认路线开始逐个改变旋钮；<code>full</code> 枚举组合；<code>mixed</code> 先做单变量搜索，再组合表现有利的旋钮。这样的设计适合学习编译优化中的相互作用：某个 pass 单独有益，不意味着与另一个 pass 组合仍有益；搜索得越广，构建成本也越高。博客中的量化/融合示意用于解释搜索空间，不能据此推断旧式精度接口重新成为推荐路径；文中提到的 Torch-TensorRT 自动调优集成也包含后续计划。<a href="https://developer.nvidia.com/blog/scaling-nvidia-tensorrt-performance-optimization-beyond-a-single-build-route-with-the-global-performance-tuner-part-2/">流程说明 Part 2</a></p>
+<p><strong>必须主动设置正确性门槛。</strong> 当前文档要求提供参考输出和阈值才激活 accuracy-aware 检查；普通调优命令不会自动拥有业务正确性保证。JSONL cache 保存每次路线、耗时和误差，支持恢复。路线还依赖 TensorRT、CUDA、驱动和硬件版本，且同一路线的构建并非严格位确定，因此应保留实际 engine。默认路线可能已经最好，搜不到收益也应视为有效结果。<a href="https://docs.nvidia.com/deeplearning/tensorrt/latest/performance/tuning.html">官方调优文档</a></p>
+<p>源码提供了更具体的学习入口：<code>trtexec.cpp</code> 的父进程为不同路线启动子进程，子进程沿用构建和推理流程，再返回 GPU 时间和精度结果。当前实现有 Linux 与编译特性条件，不能假设任意安装包、Windows 环境均可照搬。<a href="https://github.com/NVIDIA/TensorRT/blob/main/samples/trtexec/trtexec.cpp">trtexec 实现</a></p>
+<p><strong>为什么值得深入：它能训练“优化结论如何成立”的判断。</strong> 建议投入 <strong>深入学习，半天～2 天</strong>：先固定一个已知正常模型和默认 engine，保存输入、参考结果、版本与 shape；选少量旋钮，用 <code>fast</code> 限定构建预算，检查失败路线为何被淘汰；再选择少量组合验证相互作用。测试应覆盖代表性输入和边界 shape，同时检查任务指标，而不只看张量误差。最后交付一张准确率、延迟、构建耗时和 engine 大小的对照表，保留原基线。不要让“找到更快候选”绕过既有验证主路径，也不要将调优耗时藏在推理加速比之外。</p>
+<h3 id="vllm-glm-53-长上下文分别解决计算分工与-kv-常驻布局">vLLM GLM-5.3 长上下文：分别解决计算分工与 KV 常驻布局</h3>
+<p><strong>质量：A｜重要性：高｜Personal Utility：极高｜证据成熟度：M1</strong><br />
+<strong>日期：10-23，此前未报的补充。</strong></p>
+<p>这篇技术说明把 GLM-5.3 的长上下文问题拆成两层：PCP 将 prefill 的 token 计算分给不同 GPU，并平衡因果注意力负载；DCP 进一步分片常驻 KV，避免 MLA 下简单 TP 造成 KV 重复。PCP8×DCP8 将文中 1M FP8 KV 的每卡常驻量从约 53.4GiB 降至 6.7GiB。<strong>常驻量减少不等于瞬时峰值同比减少</strong>：prefill 逐层仍需临时聚合 KV，通信也带来额外开销。<a href="https://vllm.ai/blog/2026-10-23-glm53-part2-pcp-dcp-hisparse">vLLM 原文</a></p>
+<p>公开配方采用两台各 8 张 H200 的机器，分别承担 prefill 和 decode；结合 HiSparse、CPU offload 与跨节点 KV connector。脚本固定模型 revision，并明确使用合成 MTP 接受长度 2.99；不同对照还需要匹配 host 内存预算。文章测量版本与 gist 安装命令中的 vLLM commit 不完全相同，复跑前需先对齐。<a href="https://gist.github.com/LucasWilkinson/b39792adeea1cc2b1505fb6b7a2a2654">启动脚本与测量探针</a></p>
+<p><strong>读性能图时要分清容量、交互性和吞吐。</strong> 作者在相同总吞吐下报告约 1.7～3.2 倍交互性改善；吞吐口径包含缓存输入、新输入和输出，并非纯输出 tokens/s。合成接受率适合固定系统负载，不能证明真实推测解码质量。文中 DCP 聚合开销随上下文增长，也说明省下 HBM 之后可能把瓶颈移向通信；尚待实现的重叠优化不能算进现有效果。<a href="https://vllm.ai/blog/2026-10-23-glm53-part2-pcp-dcp-hisparse">评测条件与局限</a></p>
+<p><strong>最有迁移价值的是分开核算不同生命周期的状态。</strong> 对一个 attention 层，依次画出“常驻 KV 分片→本层聚合→attention 计算→临时状态释放→跨节点转移”。然后问：是每个 rank 的容量先到上限，还是计算、网络、CPU offload 已经饱和？这样才能理解为什么相同 GPU 数量，DP、PCP 与 PCP+DCP 的结果会不同。也应把请求 admission、prefix reuse 和 decode 状态放入同一张图，避免只比较一个 kernel。</p>
+<p><strong>建议投入：深入学习，半天～2 天。</strong> 先用纸面预算复算 KV 常驻量和临时缓冲，再逐项比较 DP、PCP、PCP+DCP 的配置差异。有匹配硬件时才做小规模对照，保持权重、精度、并发、输入输出长度及 host 内存预算一致，分别记录 TTFT、P90 交互性、显存峰值、网络流量和真实输出正确性。没有机器也可以读懂完整数据流，不必为复现榜单先租 16 张 H200。本期没有执行硬件复跑。</p>
+<h3 id="openai-训练环境安全在主机已失陷的假设下继续验证外层边界">OpenAI 训练环境安全：在主机已失陷的假设下继续验证外层边界</h3>
+<p><strong>质量：A｜重要性：高｜Personal Utility：高</strong><br />
+<strong>日期：10-23，此前未报的补充。</strong></p>
+<p>OpenAI 介绍了前沿训练环境的隔离加固：容器、microVM、外围网络与监控组成多层边界，训练用浏览任务可使用离线网页副本；指标、认证等窄连接仍需单独检查。测试不仅从 Agent 沙箱出发，也直接假设主机已被控制，验证外围是否还能阻止联网。9 月 20 日事件后暂停的相关工作于 10 月 1 日恢复，属于历史事件披露，不能写成今天发生的停训。<a href="https://openai.com/index/securing-our-frontier-model-training-environment/">官方技术说明</a></p>
+<p><strong>关键增量是测试起点的分离。</strong> 把“沙箱能否逃逸”与“逃逸之后是否还能出网”拆开，避免内层测试没有突破就掩盖外层配置缺陷。文中还涉及共享硬件和服务产生的通信渠道，说明禁止网络与共享文件并未穷尽隔离问题。大量测试由团队定向、提供线索或协议，不能将结果当作模型在普通任务中自主攻击成功率；累计推理 tokens 也不是统一条件下的能力曲线。<a href="https://openai.com/index/securing-our-frontier-model-training-environment/">威胁模型与实验限制</a></p>
+<p><strong>公开修复需要逐个核对影响范围。</strong> 文章链接的 Kata CVE-2026-24834 公告标明受影响版本不高于 3.26.0、修复版本 3.27.0，其确认影响为容器到 guest microVM 的权限提升，并明确不等同于逃到 host。公告日期为 2 月 19 日，也不能把所有链接都写成此次活动新发现或刚修复的漏洞。<a href="https://github.com/kata-containers/kata-containers/security/advisories/GHSA-wwj6-vghv-5p64">Kata 原始安全公告</a></p>
+<p><strong>建议投入：立即学习，1～3 小时。</strong> 为自己的 Agent 或训练执行环境列出容器、guest、host、网络代理、指标和认证服务，逐层写下被攻破后的剩余保护。学习重点是独立检验每层责任：凭据是否可被执行机直接读取，批准连接是否能转成任意外发，监控失效是否会停止工作。新增隔离措施应保留正常执行与观测路径，并为失败情形留下可验证结果。文章适合学习威胁建模和分层验证，不能作为某个部署环境已经安全的验收凭据。</p>
+</section>
+<section class="chapter">
+<h2 id="github-高价值项目洞察">GitHub 高价值项目洞察</h2>
+<h3 id="nemo-relay-0110-rc2观察失败本身也必须可见">NeMo-Relay 0.11.0-rc.2：观察失败本身也必须可见</h3>
+<p><strong>质量：B｜重要性：中｜Personal Utility：高｜证据成熟度：M1</strong><br />
+<strong>日期：10-24，北京时间；预发布，稳定基线仍为 0.10.4。</strong></p>
+<p>新 RC 修复 TLS trace 导出失败的处理，并加强 TLS 配置预检。对应 PR 说明：发生 TLS 错误后报告经过脱敏的原因、停止后续发送，修复配置并重建 exporter 后恢复；flush/shutdown 也返回交付错误，清理仍需完成。普通临时连接错误与致命 TLS 错误的处理不同。<a href="https://github.com/NVIDIA/NeMo-Relay/releases">RC 发布说明</a>、<a href="https://github.com/NVIDIA/NeMo-Relay/pull/1480">实现 PR 与测试入口</a></p>
+<p>入选理由是这个变化直接影响“没有 trace 到底意味着什么”。建议 <strong>了解即可，5～20 分钟</strong>：从 PR 指出的证书错误、重复发送和清理恢复测试入手，检查上层是否看得到导出失败，是否会误把遥测缺失当任务正常。RC 与依赖门槛仍需单独评估；作者测试记录不能替代独立审计，也不足以要求立即升级生产环境。</p>
+<h3 id="reasoning-from-scratch用新课程串起评估推理扩展与-rlvr">reasoning-from-scratch：用新课程串起评估、推理扩展与 RLVR</h3>
+<p><strong>质量：B｜重要性：中｜Personal Utility：高｜证据成熟度：M1</strong><br />
+<strong>日期：配套视频课程发布于 10-24；代码项目不是今天首次出现。</strong></p>
+<p>Raschka 发布八节、超过 11 小时的配套课程，从小型 Qwen3 出发串起 verifier、自一致性、GRPO 和蒸馏。仓库第 3 章提供数学评估与 parser，第 6 章区分基础训练代码和不含 KL 的 GRPO 脚本，后续章节再讨论稳定化。<a href="https://magazine.sebastianraschka.com/p/building-reasoning-models">课程与章节链接</a>、<a href="https://github.com/rasbt/reasoning-from-scratch/tree/main/ch03">评估代码</a>、<a href="https://github.com/rasbt/reasoning-from-scratch/tree/main/ch06">RLVR 代码</a></p>
+<p>当前价值是提供可跟随的学习顺序。建议 <strong>立即学习，1～3 小时</strong>：先跟第 3 节检查错误答案与 verifier，再改变第 4 节采样次数，比较准确率和总生成量。训练留待评估可靠之后；教学实现与小模型结果不足以代表生产后训练方案，也不必一次看完全部课程。</p>
+<p id="part-33" class="part-label">Part 3/3</p>
+</section>
+<section class="chapter">
+<h2 id="科研进展">科研进展</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<section class="chapter">
+<h2 id="本期最值得关注">本期最值得关注</h2>
+<ol>
+<li><strong>TensorRT Global Performance Tuner｜深入学习，半天～2 天。</strong> 优先练习默认基线、构建路线搜索、正确性门槛和结果归档，产出一份能解释收益与代价的优化对照表。</li>
+<li><strong>vLLM PCP+DCP+HiSparse｜深入学习，半天～2 天。</strong> 优先掌握常驻 KV、瞬时缓冲与跨节点传输的区别，完成一张数据流图和内存预算；理解方法的投入价值高于追逐吞吐数字。</li>
+</ol>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

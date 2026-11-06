@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手工模拟：借用检查的检查点与检查内容</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">Rust 生命周期 · 专题学习</div>
+    <h1>手工模拟：借用检查的检查点与检查内容</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-先看完整流程">1. 先看完整流程</a></li>
+      <li><a href="#2-哪些操作值得标成检查点">2. 哪些操作值得标成检查点</a></li>
+      <li><a href="#3-完整例子与位置编号">3. 完整例子与位置编号</a></li>
+      <li><a href="#4-用同一流程解释修复">4. 用同一流程解释修复</a></li>
+      <li><a href="#5-实际实现与教学模型的边界">5. 实际实现与教学模型的边界</a></li>
+      <li><a href="#官方实现入口与资料">官方实现入口与资料</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="README.html">学习入口</a> · <a href="compiler-mechanism.html">编译机制</a> · <a href="learning-log.html">学习过程</a></p>
+<p>本页回答“编译器如何识别检查点、每个检查点检查什么”。以普通共享字符串引用和直线控制流为主，模型对应 rustc 的 MIR 借用检查阶段，不是逐条复刻当前 rustc 的内部数据结构。下方 P 编号与 R 名称用于教学，未声称是 rustc 实际 dump 的编号。</p>
+<p>若问题是“为什么返回 x 会生成 a: b，而不是反向”，先读<a href="ir-to-constraints.html">从 MIR 操作到生命周期约束</a>：它展开本页所用类型约束的生成规则，并给出本机 MIR 与稳定版本源码入口。</p>
+</section>
+<section class="chapter">
+<h2 id="1-先看完整流程">1. 先看完整流程</h2>
+<figure class="diagram-scroll" data-presentation="true">
+<svg class="flow-diagram flow-vertical" viewBox="0 0 520 700" role="img" aria-labelledby="borrow-flow-title borrow-flow-desc">
+<title id="borrow-flow-title">借用检查的整体流程</title>
+<desc id="borrow-flow-desc">建立 MIR 控制流与局部变量类型，然后分析初始化、移动与借用创建，然后收集使用需求和类型间的生命周期约束，然后传播 region 约束并求解，然后检查声明的通用生命周期关系，然后结合数据流确定各位置的借用状态，然后检查访问、修改、移动、销毁是否冲突，然后接受程序或生成关联多个位置的诊断</desc>
+<defs><marker id="borrow-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,0 8,4 0,8"/></marker></defs>
+<rect x="15" y="20" width="490" height="54" rx="8"/>
+<text x="260" y="53" text-anchor="middle">建立 MIR 控制流与局部变量类型</text>
+<path d="M260 74 V106" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="106" width="490" height="54" rx="8"/>
+<text x="260" y="139" text-anchor="middle">分析初始化、移动与借用创建</text>
+<path d="M260 160 V192" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="192" width="490" height="54" rx="8"/>
+<text x="260" y="225" text-anchor="middle">收集使用需求和类型间的生命周期约束</text>
+<path d="M260 246 V278" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="278" width="490" height="54" rx="8"/>
+<text x="260" y="311" text-anchor="middle">传播 region 约束并求解</text>
+<path d="M260 332 V364" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="364" width="490" height="54" rx="8"/>
+<text x="260" y="397" text-anchor="middle">检查声明的通用生命周期关系</text>
+<path d="M260 418 V450" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="450" width="490" height="54" rx="8"/>
+<text x="260" y="483" text-anchor="middle">结合数据流确定各位置的借用状态</text>
+<path d="M260 504 V536" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="536" width="490" height="54" rx="8"/>
+<text x="260" y="569" text-anchor="middle">检查访问、修改、移动、销毁是否冲突</text>
+<path d="M260 590 V622" marker-end="url(#borrow-arrow)"/>
+<rect x="15" y="622" width="490" height="54" rx="8"/>
+<text x="260" y="655" text-anchor="middle">接受程序或生成关联多个位置的诊断</text>
+</svg>
+<figcaption>后续使用会通过约束传播影响前面的借用要求。</figcaption>
+</figure>
+<details class="diagram-source"><summary data-presentation="true">查看图示源码</summary>
+<pre><code class="language-mermaid">flowchart TD
+    A[建立 MIR 控制流与局部变量类型] --&gt; B[分析初始化、移动与借用创建]
+    B --&gt; C[收集使用需求和类型间的生命周期约束]
+    C --&gt; D[传播 region 约束并求解]
+    D --&gt; E[检查声明的通用生命周期关系]
+    E --&gt; F[结合数据流确定各位置的借用状态]
+    F --&gt; G[检查访问、修改、移动、销毁是否冲突]
+    G --&gt; H[接受程序或生成关联多个位置的诊断]
+</code></pre>
+</details>
+<p>重点：不是看到第一行就确定 'a 的结束位置。后续使用会通过约束传播影响前面的借用要求。</p>
+</section>
+<section class="chapter">
+<h2 id="2-哪些操作值得标成检查点">2. 哪些操作值得标成检查点</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>操作类别</th>
+<th>例子</th>
+<th>收集/检查内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>创建数据/初始化</td>
+<td>let s = String::from(...)</td>
+<td>哪个 place 已初始化，谁持有值；此处 mut 不自动产生借用</td>
+</tr>
+<tr>
+<td>创建借用</td>
+<td>&amp;s、&amp;mut s、调用 as_str</td>
+<td>借用的 place、共享或可变、借用开始位置、对应 region</td>
+</tr>
+<tr>
+<td>引用赋值/存字段</td>
+<td>r = x、View { text: x }</td>
+<td>提供方引用类型能否满足接收方类型；根据变型产生 outlives 关系</td>
+</tr>
+<tr>
+<td>函数/方法调用</td>
+<td>f(x)、s.as_str()</td>
+<td>实参与形参匹配，返回类型与接收处匹配；可能存在隐式借用与重借用</td>
+</tr>
+<tr>
+<td>返回</td>
+<td>return x 或尾表达式 x</td>
+<td>返回表达式能否满足函数声明的输出类型与生命周期要求</td>
+</tr>
+<tr>
+<td>引用使用</td>
+<td>*r、r.len()、把 r 传给后续使用它的函数</td>
+<td>对应 region 在哪些控制流位置必须有效；是否访问了冲突借用中的 place</td>
+</tr>
+<tr>
+<td>修改/移动/销毁</td>
+<td>push_str、move、drop、作用域末尾</td>
+<td>当前借用状态下该操作是否允许；被借用数据失效时是否仍需保持借用</td>
+</tr>
+<tr>
+<td>分支/循环汇合</td>
+<td>if、loop</td>
+<td>按控制流汇总数据流与有效性要求，不能仅找文本中的最后一行</td>
+</tr>
+</tbody>
+</table></div>
+<p>同一条源码可能包含多个检查点。println 宏会展开，as_str 是方法调用；MIR 会把相应操作拆成更明确的语句和基本块。</p>
+</section>
+<section class="chapter">
+<h2 id="3-完整例子与位置编号">3. 完整例子与位置编号</h2>
+<pre><code class="language-rust">fn first&lt;'a&gt;(x: &amp;'a str, _y: &amp;'a str) -&gt; &amp;'a str {
+    x
+}
+
+fn main() {
+    let outside = String::from(&quot;outside&quot;);          // P1
+    let r;
+    {
+        let inside = String::from(&quot;inside&quot;);        // P2
+        r = first(outside.as_str(), inside.as_str()); // P3
+    }                                                // P4: inside 销毁
+    println!(&quot;{r}&quot;);                                // P5
+}                                                    // P6: outside 销毁
+</code></pre>
+<p>这是已验证的 M02 B 外层打印例子，报 E0597。下面解释如何得到这个结论。</p>
+<h3 id="第一步单独检查-first-实现">第一步：单独检查 first 实现</h3>
+<p>函数体检查时，'a 是签名声明的通用参数，不能为方便而假定它是一个特别短的局部范围。输入 x 的类型是 &amp;'a str；返回类型也是 &amp;'a str，尾表达式 x 满足返回要求。</p>
+<p>_y 没有在函数体中读取也不取消其签名。first 的实现本身合法，出错的是 main 中的调用与后续使用组合。</p>
+<p>对照：<code>fn wrong&lt;'a, 'b&gt;(x: &amp;'a str) -&gt; &amp;'b str { x }</code> 的返回操作会要求 a 覆盖 b；签名未提供该关系，则实现检查失败，不能等某次调用碰巧合适才算通过。</p>
+<h3 id="第二步记录-main-的数据与借用事实">第二步：记录 main 的数据与借用事实</h3>
+<p>先不判断最后结果，记录两类信息：</p>
+<ul>
+<li>值/数据状态：outside 在 P1 初始化、P6 销毁；inside 在 P2 初始化、P4 销毁；r 在 P3 被赋值、P5 使用。</li>
+<li>借用记录：P3 为两个 as_str 调用创建相应共享借用，经调用返回切片；底层依赖分别来自 outside 与 inside。</li>
+</ul>
+<p>教学上把两份输入切片的 region 记为 Rx、Ry，本次调用中 'a 的实例记为 Rc，保存到 r 的引用 region 记为 Rr。实际 MIR 中可能有更多临时引用/重借用，这里省略中间节点，但保留约束方向。</p>
+<h3 id="第三步只生成约束暂不定结束位置">第三步：只生成约束，暂不定结束位置</h3>
+<p>记 A: B 为 A 必须覆盖 B：</p>
+<pre><code class="language-text">P3，输入 x 匹配：Rx: Rc
+P3，输入 y 匹配：Ry: Rc
+P3，返回值赋给 r：Rc: Rr
+P5，读取 r：P5 必须在 Rr 中
+</code></pre>
+<p>这里 Ry: Rc 来自形参 _y: &amp;'a str，不来自函数体是否返回 _y。</p>
+<h3 id="第四步传播使用需求">第四步：传播使用需求</h3>
+<pre><code class="language-text">P5 ∈ Rr
+Rc: Rr  ⇒ P5 ∈ Rc
+Rx: Rc  ⇒ P5 ∈ Rx
+Ry: Rc  ⇒ P5 ∈ Ry
+</code></pre>
+<p>含义：外层的读取要求，经返回值和参数契约传播，使两份输入借用都必须支持到后续读取。不是在运行时实际沿两个输入读取，而是静态契约要求。</p>
+<p>把 region 理解成控制流位置等元素的集合，概念算法可以写成：</p>
+<pre><code class="language-text">给每个 region 填入已知必须有效的位置
+反复处理约束 A: B：Values[A] |= Values[B]
+直到集合不再变化
+</code></pre>
+<p>这是固定点模型。rustc 会把 outlives 约束组织为图、合并强连通分量，再在形成的 DAG 上传播，以减少重复计算，不是必然按上面朴素循环执行。</p>
+<h3 id="第五步检查失效和冲突位置">第五步：检查失效和冲突位置</h3>
+<p>P4 是 inside 的销毁点。在 P3 创建、依赖 inside 的借用，根据前一步结果仍需要为 P5 的使用保持有效。P4 的销毁会使该借用失效，因此拒绝。</p>
+<p>注意区分两件事：region 传播算出“哪些地方需要借用”；对实际数据的销毁/移动/修改检查，判断这些要求能否安全满足。不是所有局部失效错误都表现为 region 求解器解不出一个数值。</p>
+<p>如果是 <code>let view = text.as_str(); text.push_str(&quot;!&quot;); println!(&quot;{view}&quot;);</code>，同样先传播得知共享借用需要跨过修改，再在 push_str 获取可变借用/写入的位置检测冲突，报 E0502。</p>
+<h3 id="第六步组织诊断">第六步：组织诊断</h3>
+<p>错误通常关联三个关键位置：</p>
+<ol>
+<li>借用在哪里产生：P3 的 inside.as_str()。</li>
+<li>什么操作使借用失效：P4 的 inside 销毁。</li>
+<li>为什么借用还需有效：P5 的 r 读取。</li>
+</ol>
+<p>这也是阅读 E0597 时最有用的三个检查点。</p>
+</section>
+<section class="chapter">
+<h2 id="4-用同一流程解释修复">4. 用同一流程解释修复</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>改动</th>
+<th>哪条事实/约束改变</th>
+<th>为什么结果改变</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>_y 改成 &amp;str，输出仍为 &amp;'a str</td>
+<td>y 使用独立参数，不再要求 Ry: Rc</td>
+<td>P5 的需求不再经输出传播到 inside 的借用</td>
+</tr>
+<tr>
+<td>打印移到内层调用之后</td>
+<td>r 的读取不再位于 inside 销毁之后</td>
+<td>两份输入借用可在数据仍有效时支持读取</td>
+</tr>
+<tr>
+<td>只说“函数体返回 x”</td>
+<td>没改签名或调用处事实</td>
+<td>不会删除 Ry: Rc，结果不变</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="5-实际实现与教学模型的边界">5. 实际实现与教学模型的边界</h2>
+<ul>
+<li>这是对 ordinary shared references 的解释，涉及嵌套类型时须遵循变型规则。</li>
+<li>MIR 中还有临时值、重借用、分支、drop 路径等；源码一行不等于一个 MIR 点。</li>
+<li>通用参数必须在声明关系下成立，不能像调用处待推断的 region 一样任意选择。</li>
+<li>析构使用、两阶段借用、闭包等会增加处理细节，本页不把简化流程冒充完整 rustc 实现。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="官方实现入口与资料">官方实现入口与资料</h2>
+<p>核查日期：2026-10-20。资料解释的是 rustc 当前公开实现路线，不声称已逐行核对本机 1.98.0 的源码。</p>
+<ul>
+<li><a href="https://rustc-dev-guide.rust-lang.org/borrow-check.html">MIR borrow check</a>：rustc_borrowck、mir_borrowck，整体阶段和最终访问检查。</li>
+<li><a href="https://rustc-dev-guide.rust-lang.org/borrow-check/region-inference/constraint-propagation.html">Constraint propagation</a>：liveness、outlives、region 集合、SCC 与传播。</li>
+<li><a href="https://rustc-dev-guide.rust-lang.org/borrow-check/region-inference/lifetime-parameters.html">Universal regions</a>：签名参数、已知关系、check_universal_regions。</li>
+</ul>
+<p>本页未新增独立实验；所用 B 外层及修复版本已有编译证据，源码见 exercises/03-module-check/，原始回答与结果见学习记录。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

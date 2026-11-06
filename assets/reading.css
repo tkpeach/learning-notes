@@ -121,3 +121,8 @@ pre code.language-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .diagram-scroll { margin: 24px 0; overflow-x: auto; }
 .diagram-scroll svg { display: block; min-width: 640px; }
 figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+
+.diagram-scroll svg.flow-vertical { min-width: 280px; max-width: 520px; margin-inline: auto; }
+@media (max-width: 760px) {
+  nav { max-height: 32vh; overflow-y: auto; }
+}

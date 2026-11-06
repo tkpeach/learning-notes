@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>to_owned、clone、copied 与 cloned</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">Rust 生命周期 · 专题学习</div>
+    <h1>to_owned、clone、copied 与 cloned</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-to_owned取得类型对应的拥有形式">1. to_owned：取得类型对应的拥有形式</a></li>
+      <li><a href="#2-clone显式创建同一个-self-类型的新值">2. clone：显式创建同一个 Self 类型的新值</a></li>
+      <li><a href="#3-copy-与-copied-不是同一层东西">3. Copy 与 copied 不是同一层东西</a></li>
+      <li><a href="#4-iteratorcopied-与-iteratorcloned">4. Iterator::copied 与 Iterator::cloned</a></li>
+      <li><a href="#5-option-也有同名方法">5. Option 也有同名方法</a></li>
+      <li><a href="#6-如何判断一个方法能不能调用">6. 如何判断一个方法能不能调用</a></li>
+      <li><a href="#验证与版本">验证与版本</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="README.html">学习入口</a> · <a href="learning-log.html">学习记录</a> · <a href="../../topics/rust-lifetimes.html">复习笔记</a></p>
+<p>2026-10-21，针对学习者关于“函数是什么意思、何时可调用”的追问。此页区分类型/trait 提供的方法，不按英文名字猜行为。</p>
+</section>
+<section class="chapter">
+<h2 id="1-to_owned取得类型对应的拥有形式">1. to_owned：取得类型对应的拥有形式</h2>
+<p>定义在 std::borrow::ToOwned trait，核心形态为：</p>
+<pre><code class="language-rust">trait ToOwned {
+    type Owned; // 简化示意：实际定义还有 Borrow&lt;Self&gt; 约束
+    fn to_owned(&amp;self) -&gt; Self::Owned;
+}
+</code></pre>
+<p>Owned 是该实现选定的结果类型，并非总与 Self 相同。对字符串：实现面向 str，Owned 是 String；对切片 [T]（T: Clone），Owned 是 Vec&lt;T&gt;。</p>
+<pre><code class="language-rust">let borrowed: &amp;str = &quot;rust&quot;;
+let text: String = borrowed.to_owned();
+let slice: &amp;[i32] = &amp;[1, 2];
+let numbers: Vec&lt;i32&gt; = slice.to_owned();
+</code></pre>
+<p>对这些例子会复制内容，原数据不被消耗。对一般类型应看实现；ToOwned 也为 Clone 类型提供同类型结果的 blanket implementation，不能理解成只对 &amp;str 存在，也不能保证任意类型都会做深复制。</p>
+<p>本课 <code>input.trim().to_owned()</code> 的类型链是 String → 借用的 str 切片（&amp;str）→ 新 String。最后一步创建了拥有文本，不是生命周期标注变化。</p>
+<p>来源：<a href="https://doc.rust-lang.org/std/borrow/trait.ToOwned.html">ToOwned</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="2-clone显式创建同一个-self-类型的新值">2. clone：显式创建同一个 Self 类型的新值</h2>
+<pre><code class="language-rust">trait Clone: Sized {
+    fn clone(&amp;self) -&gt; Self;
+}
+</code></pre>
+<p>类型实现 Clone 时可以使用对应 clone 方法。String::clone 创建独立的 String 文本，Vec&lt;T&gt; 的 Clone 要求 T: Clone，自定义结构体可在字段都能 Clone 时使用 #[derive(Clone)]。原值仍然存在。</p>
+<pre><code class="language-rust">let first = String::from(&quot;rust&quot;);
+let mut second = first.clone();
+second.push('!');
+assert_eq!(first, &quot;rust&quot;);
+</code></pre>
+<p>Clone 不等于统一深复制。共享引用本身实现 Clone，复制引用仍指向相同数据；Rc/Arc 的 clone 通常增加共享计数而非复制底层对象。判断需看选择了哪个 Self 的实现，以及返回类型。</p>
+<p>对 &amp;str 想得到 String，使用 to_owned()，不要假定 clone 一定复制字符。演示中用 <code>&lt;&amp;str as Clone&gt;::clone(&amp;text)</code> 明确选择共享引用的 Clone，结果仍是 &amp;str。泛型中尤其要注意 T 与 &amp;T 的不同，方法解析也可能自动解引用。</p>
+<p>来源：<a href="https://doc.rust-lang.org/std/clone/trait.Clone.html">Clone</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="3-copy-与-copied-不是同一层东西">3. Copy 与 copied 不是同一层东西</h2>
+<p>Copy 是标记 trait，表示值可以用简单位复制重复取得，例如 i32、bool、char、共享引用。String 不是 Copy，否则重复其拥有指针而不维护所有权会出问题。</p>
+<p>Copy: Clone，因此实现 Copy 必须也实现 Clone；反过来不成立。Copy 不提供 copied() 或 copy() 方法。是否能调用 copied，取决于迭代器/Option 等接收类型及约束。</p>
+<p>来源：<a href="https://doc.rust-lang.org/std/marker/trait.Copy.html">Copy</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="4-iteratorcopied-与-iteratorcloned">4. Iterator::copied 与 Iterator::cloned</h2>
+<p>这两个是迭代器适配器，不是任意值上的通用方法。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>当前迭代器输出</th>
+<th>操作</th>
+<th>约束</th>
+<th>新迭代器输出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&amp;T</td>
+<td>copied()</td>
+<td>T: Copy</td>
+<td>T</td>
+</tr>
+<tr>
+<td>&amp;T</td>
+<td>cloned()</td>
+<td>T: Clone</td>
+<td>T</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-rust">let values = vec![1, 2, 3];
+let own: Vec&lt;i32&gt; = values.iter().copied().collect();
+
+let words = vec![String::from(&quot;rust&quot;)];
+let own_words: Vec&lt;String&gt; = words.iter().cloned().collect();
+</code></pre>
+<p>iter() 分别提供 &amp;i32 与 &amp;String；copied 复制 i32，cloned 调用 String 的 Clone。copied/cloned 本身返回新迭代器，通常等 collect 等消费操作执行时才逐项转换。</p>
+<p>String 不满足 Copy，所以 words.iter().copied() 不适用；但 cloned 适用。即使某个值实现 Copy，也不代表它自己有 copied() 方法。</p>
+<p>若 T 自己又是引用，copied 结果仍可能是引用。例如从 &amp;&amp;str 复制一层后得到 &amp;str，并没有创建 String；不能把 copied 理解成自动移除所有借用依赖。</p>
+<p>来源：<a href="https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.copied">Iterator::copied</a>、<a href="https://doc.rust-lang.org/std/iter/trait.Iterator.html#method.cloned">Iterator::cloned</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="5-option-也有同名方法">5. Option 也有同名方法</h2>
+<pre><code class="language-rust">let number = 7;
+let input: Option&lt;&amp;i32&gt; = Some(&amp;number);
+let output: Option&lt;i32&gt; = input.copied();
+
+let text = String::from(&quot;rust&quot;);
+let input: Option&lt;&amp;String&gt; = Some(&amp;text);
+let output: Option&lt;String&gt; = input.cloned();
+</code></pre>
+<p>Some 包含一个值，None 表示没有值。Option 的 copied/cloned 把 Some 内的 &amp;T 转成 T，None 保持 None；约束分别为 T: Copy / T: Clone。它们是 Option 上的方法，不是 Iterator trait 的同一方法，且这里不是惰性迭代器。</p>
+<p>来源：<a href="https://doc.rust-lang.org/std/option/enum.Option.html#method.copied">Option::copied</a>、<a href="https://doc.rust-lang.org/std/option/enum.Option.html#method.cloned">Option::cloned</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="6-如何判断一个方法能不能调用">6. 如何判断一个方法能不能调用</h2>
+<p>先确定接收者的具体类型，再查该类型的固有方法或可用 trait 实现，最后检查 where 条件。例如：</p>
+<ul>
+<li>String：实现 Clone，可 clone；没有通用的 String::copied。</li>
+<li>&amp;str：可用 str 的 ToOwned 获得 String；共享引用自身也可被 Copy/Clone，但不等于复制字符。</li>
+<li>iter&lt;Item = &amp;String&gt;：可 cloned；不可 copied，因为元素目标 String 不实现 Copy。</li>
+<li>Option&lt;&amp;i32&gt;：可 copied，结果 Option&lt;i32&gt;。</li>
+</ul>
+<p>本课 snapshot 应写 self.text.clone() 或 self.text.as_str().to_owned()，两者均生成独立 String。</p>
+</section>
+<section class="chapter">
+<h2 id="验证与版本">验证与版本</h2>
+<p>官方页面在核查时为 std 1.99.1，本机验证使用 rustc 1.98.0、Rust 2024 edition；本页用到的方法在本机均已验证。完整 <a href="exercises/10-copy-clone-owned/conversion-demo.rs">conversion-demo.rs</a> 编译、运行断言通过，包含 str→String、slice→Vec、String clone、迭代器 copied/cloned、Option copied/cloned、显式共享引用 Clone。</p>
+<p>同目录保存 M04-R 综合回访原版和追加借用读取版；前者编译运行通过，后者 E0505。见<a href="exercises/10-copy-clone-owned/validation.html">实际验证</a>。API 演示由导师编写，不作为学习者独立写出所有 API 的证据。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

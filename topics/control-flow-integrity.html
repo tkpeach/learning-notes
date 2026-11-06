@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control-Flow Integrity</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">主题笔记</div>
+    <h1>Control-Flow Integrity</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#content">正文</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p>CFI（Control-Flow Integrity，控制流完整性）是一类编译器安全保护：程序只能沿着“编译期允许的控制流边”执行，尤其限制间接调用。</p>
+<p>clang 提供一系列选项添加对应的插桩保护，需要在链接时由库提供插桩所引用符号的具体实现。</p>
+<p>编译器会在间接调用前插入类型校验；当无法在本地直接完成校验时，调用 CFI runtime 的 <code>__cfi_slowpath</code>。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>会检查出的问题</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-fsanitize=cfi-vcall</code></td>
+<td>虚函数调用的对象类型被破坏、伪造或发生类型混淆。</td>
+<td><code>Base* p = reinterpret_cast&lt;Base*&gt;(attackerMemory); p-&gt;Run();</code>。若 <code>p</code> 的 vtable 不属于 <code>Base::Run()</code> 的合法目标集合，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-icall</code></td>
+<td>函数指针、回调或函数表的真实签名与调用点期望签名不一致。</td>
+<td><code>using Callback = void (*)(int); void Wrong(const char*); Callback cb = reinterpret_cast&lt;Callback&gt;(Wrong); cb(1);</code>。调用点要求 <code>void(int)</code>，实际目标是 <code>void(const char*)</code>，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize-cfi-cross-dso</code></td>
+<td>回调或虚调用跨 <code>.so</code> 时，目标地址不属于该调用点允许的类型集合。</td>
+<td><code>libA.so</code> 按 <code>void (*)(int)</code> 调用回调；<code>libB.so</code> 经强制转换传入 <code>void Wrong(const char*)</code>，跨 DSO 校验失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-derived-cast</code></td>
+<td>基类指针被错误地下转为不匹配的派生类。</td>
+<td><code>Base* p = new Image(); auto* text = static_cast&lt;Text*&gt;(p); text-&gt;SetFontSize(16);</code>。实际对象是 <code>Image</code>，而不是 <code>Text</code>，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-unrelated-cast</code></td>
+<td>多态对象被强制转换为无继承关系的另一类型。</td>
+<td><code>Image* image = ...; auto* text = reinterpret_cast&lt;Text*&gt;(image); text-&gt;SetFontSize(16);</code>。<code>Image</code> 与 <code>Text</code> 无兼容继承关系，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-nvcall</code></td>
+<td>使用错误对象类型调用非虚成员函数。</td>
+<td><code>Base* p = new Image(); static_cast&lt;Text*&gt;(p)-&gt;Text::NonVirtualMethod();</code>。对象实际不是 <code>Text</code>，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi</code></td>
+<td>CFI 总开关；具体检查类别由 <code>cfi-vcall</code>、<code>cfi-icall</code>、<code>cfi-derived-cast</code> 等子选项决定。</td>
+<td>当前工程先关闭默认 CFI 集合，再单独启用 <code>cfi-vcall</code> 与 <code>cfi-icall</code>。</td>
+</tr>
+<tr>
+<td><code>cfi_vcall_icall_only = true</code></td>
+<td>只检查虚函数调用和间接函数调用，不额外检查错误下转或无关类型转换。</td>
+<td>能拦住伪造 vtable 和错误回调；不会启用 <code>cfi-derived-cast</code>、<code>cfi-unrelated-cast</code>、<code>cfi-nvcall</code>。</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

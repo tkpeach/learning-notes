@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2026-10 Learning Log</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">年月学习日志</div>
+    <h1>2026-10 Learning Log</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#2026-10-20">2026-10-20</a></li>
+      <li><a href="#2026-10-21">2026-10-21</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<h2 id="2026-10-20">2026-10-20</h2>
+<h3 id="rust引用有效性">Rust：引用有效性</h3>
+<p><strong>引用被使用时，被引用的数据必须仍然有效。</strong></p>
+<ul>
+<li>判断时追踪数据所有者、数据失效位置和引用使用位置。</li>
+<li>外层声明的引用不会让内层 String 拥有的数据延长存活。</li>
+<li>借用可根据实际使用结束；引用绑定仍在作用域内，不代表借用必须持续到块末尾（首次判断有误，待迁移检验）。</li>
+<li><a href="../topics/rust-lifetimes.html">复习笔记</a> · <a href="../learning-plans/rust-lifetimes/learning-log.html">学习过程与编译验证</a></li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="2026-10-21">2026-10-21</h2>
+<h3 id="rust借用复制与所有权转移">Rust：借用、复制与所有权转移</h3>
+<p><strong>独立保存结果需要拥有数据；生命周期标注不会把借用自动转成拥有值。</strong></p>
+<ul>
+<li>trim()/as_str() 返回借用，to_owned()/clone() 创建独立 String。</li>
+<li>self 接收所有权；&amp;mut self 只是可变借用，不能直接移走 String 字段。</li>
+<li>局部绑定结束时，已转移给调用者的数据由新所有者负责释放。</li>
+</ul>
+<p><a href="../topics/rust-lifetimes.html">返回与接收者速查</a> · <a href="../learning-plans/rust-lifetimes/exercises/09-ownership-transfer/attempts/validation.html">本轮尝试与验证</a></p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

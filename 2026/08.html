@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2026-08 Learning Log</title>
+  <link rel="stylesheet" href="../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../README.md">仓库首页</a></p>
+    <div class="eyebrow">年月学习日志</div>
+    <h1>2026-08 Learning Log</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#2026-08-19">2026-08-19</a></li>
+      <li><a href="#2026-08-20">2026-08-20</a></li>
+      <li><a href="#2026-08-21">2026-08-21</a></li>
+      <li><a href="#2026-08-25">2026-08-25</a></li>
+      <li><a href="#2026-08-26">2026-08-26</a></li>
+      <li><a href="#2026-08-27">2026-08-27</a></li>
+      <li><a href="#2026-08-28">2026-08-28</a></li>
+      <li><a href="#2026-08-28-1">2026-08-28</a></li>
+      <li><a href="#2026-08-31">2026-08-31</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<h2 id="2026-08-19">2026-08-19</h2>
+<h3 id="llvm">LLVM</h3>
+<p><strong>LLVM 工具</strong></p>
+<ul>
+<li>clang: -emit-llvm -S 生成IR; -Xlang -ast-dump</li>
+<li>llvm -ccl</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="2026-08-20">2026-08-20</h2>
+<h3 id="deepseek-harness">DeepSeek Harness</h3>
+<p>插件：基于Service，通过配置inject声明依赖关系；默认提供的插件中AgentLoop依赖于tools等基础功能插件
+生命周期：提供了一套类似RAII的生命周期管理，插件实例关联一个Fiber，通过<code>effect()</code>初始化资源，<code>effect()</code>返回一个用于资源销毁的函数，在Fiber unload时候销毁相应资源
+Context: 通过mixin代理管理Service, Event等, 管理插件
+Event: on, waterfall, emit, parallel等多种事件插入机制，供插件使用
+AgentLoop: 是一个插件，同时也是一个抽象类的具体实现，全局只能有一个类似的Loop插件</p>
+</section>
+<section class="chapter">
+<h2 id="2026-08-21">2026-08-21</h2>
+<h3 id="llvm-1">LLVM</h3>
+<p>SSA 生成</p>
+<ol>
+<li>经典方法
+Dominate Tree -&gt; Donimate Frontier (Donimate 关系破裂位置，也即边缘）-&gt; 创建phi -&gt; rename</li>
+<li>优化方法 Lazy, Backward
+创建map: M[var][BB] = val/phi -&gt; read var -&gt; 多个前驱，则创建phi，从每个前驱read var
+a. 防止phi产生循环，多个前驱下先创建M[var][BB] = phi，再查找每个前驱
+b. BB unsealed 也可以做，也即生成AST过程中生成IR，对unsealed ir产生空phi，前驱生成后加入phi
+优点：可以直接产生直接消除的phi，对汇合后没有被读取的phi可以直接不生成
+AI 总结算法：</li>
+</ol>
+<pre><code>AST / bytecode
+      │
+      │ generate instruction
+      ▼
+ SSA CFG under construction
+      │
+      │ use(x)
+      ▼
+ readVariable(x, B)
+      │
+      ├── current definition exists
+      │        └── return it
+      │
+      ├── unsealed block
+      │        └── incomplete φ
+      │
+      ├── one predecessor
+      │        └── recurse
+      │
+      └── multiple predecessors
+               └── φ(
+                     read(x,p1),
+                     read(x,p2),
+                     ...
+                   )
+                      │
+                      ▼
+                 remove trivial φ
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2026-08-25">2026-08-25</h2>
+<h3 id="llvm-2">LLVM</h3>
+<ol>
+<li>
+<p>Dominance
+Dominant Tree(DT): 优化常用
+Dominant Frontier
+反Dominant</p>
+</li>
+<li>
+<p>TableGen
+生成inc文件用于LLVM后续，包含多个records
+第一步：前端解析成records规则
+第二步：不同后段可以分别使用规则，指导不同阶段内容
+build/bin/llvm-tblgen RISCV.td --print-records  --print-records生成records用于查看
+build/bin/llvm-tblgen RISCV.td -gen-instr-info  -gen-instr-info生成Target相关信息，需要td文件中带有Target</p>
+</li>
+</ol>
+<p>语法：
+class: 类似template
+def: 生成class实例，后续生成records
+let: 修改class内默认值
+multiclass: 生成一系列def的template
+defm: 生成一系列def</p>
+<pre><code>class Instr&lt;bits&lt;4&gt; op, string desc&gt; {
+bits&lt;4&gt; opcode=op;
+string name=desc;
+}
+multiclass RegInstr {
+def rr : Instr&lt;0b1111,
+&quot;rr&quot;&gt;;
+def rm : Instr&lt;0b0000,
+&quot;rm&quot;&gt;;
+}
+defm MyBackend
+_
+:RegInstr;
+</code></pre>
+<p>bits&lt;N&gt;: 多个bit
+a{31,10}: 截取
+dag: operator + arguments，frontend做记录，由backend解读
+完整流程简述：</p>
+<pre><code>XXX.td
+  │
+  ▼
+TGLexer / TGParser
+  │
+  ▼
+RecordKeeper
+  │
+  ├── Instruction Records
+  ├── Register Records
+  ├── Pattern Records
+  └── ...
+  │
+  ▼
+不同 TableGen backend
+  │
+  ├── InstrInfoEmitter
+  ├── RegisterInfoEmitter
+  ├── DAGISelEmitter
+  ├── GlobalISelEmitter
+  ├── AsmMatcherEmitter
+  └── ...
+  │
+  ▼
+XXXGen*.inc
+  │
+  ▼
+LLVM C++代码 #include
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="2026-08-26">2026-08-26</h2>
+<h3 id="jalapeño">Jalapeño</h3>
+<p>OpenAI 设计的专为LLM推理优化的芯片，仅用于推理，不考虑训练、图形等
+core slice设计了local HBM，让设计尽量达到大量内存在local，减少搬移；同时减少整体shared mem带来的带宽无法充分利用的问题
+collective fabric 是一条专门为“多个计算单元协同交换数据”设计的通信快速路径，为AllReduce设计，可以在硬件上走单独的通道，原来的相关优化是软件上的
+如MoE场景下，不同core slice存储不同Experts，对应权重固定在local
+编程分层，相关复杂度通过API包装（无具体披露内容）</p>
+</section>
+<section class="chapter">
+<h2 id="2026-08-27">2026-08-27</h2>
+<h3 id="llvm-3">LLVM</h3>
+<p>TableGen
+Pattern/Pat:</p>
+<pre><code>let Pattern = [(set GPR:$rd, (Op GPR:$rs1, GPR:$rs2))];
+</code></pre>
+<ol>
+<li>整理成Matcher</li>
+<li>读取所有Matcher，匹配指令生成</li>
+</ol>
+<p>-gen-instr-info
+主要生成“这条机器指令是什么”</p>
+<p>-gen-dag-isel
+主要生成“什么时候选择这条机器指令”</p>
+</section>
+<section class="chapter">
+<h2 id="2026-08-28">2026-08-28</h2>
+<h3 id="cfi">CFI</h3>
+<p>CFI（Control-Flow Integrity，控制流完整性）是一类编译器安全保护：程序只能沿着“编译期允许的控制流边”执行，尤其限制间接调用。
+clang 提供一系列选项添加对应的插桩保护，需要在链接时由库提供插桩所引用符号的具体实现。
+编译器会在间接调用前插入类型校验；当无法在本地直接完成校验时，调用 CFI runtime 的 <code>__cfi_slowpath</code></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>会检查出的问题</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-fsanitize=cfi-vcall</code></td>
+<td>虚函数调用的对象类型被破坏、伪造或发生类型混淆。</td>
+<td><code>Base* p = reinterpret_cast&lt;Base*&gt;(attackerMemory); p-&gt;Run();</code>。若 <code>p</code> 的 vtable 不属于 <code>Base::Run()</code> 的合法目标集合，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-icall</code></td>
+<td>函数指针、回调或函数表的真实签名与调用点期望签名不一致。</td>
+<td><code>using Callback = void (*)(int); void Wrong(const char*); Callback cb = reinterpret_cast&lt;Callback&gt;(Wrong); cb(1);</code>。调用点要求 <code>void(int)</code>，实际目标是 <code>void(const char*)</code>，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize-cfi-cross-dso</code></td>
+<td>回调或虚调用跨 <code>.so</code> 时，目标地址不属于该调用点允许的类型集合。</td>
+<td><code>libA.so</code> 按 <code>void (*)(int)</code> 调用回调；<code>libB.so</code> 经强制转换传入 <code>void Wrong(const char*)</code>，跨 DSO 校验失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-derived-cast</code></td>
+<td>基类指针被错误地下转为不匹配的派生类。</td>
+<td><code>Base* p = new Image(); auto* text = static_cast&lt;Text*&gt;(p); text-&gt;SetFontSize(16);</code>。实际对象是 <code>Image</code>，而不是 <code>Text</code>，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-unrelated-cast</code></td>
+<td>多态对象被强制转换为无继承关系的另一类型。</td>
+<td><code>Image* image = ...; auto* text = reinterpret_cast&lt;Text*&gt;(image); text-&gt;SetFontSize(16);</code>。<code>Image</code> 与 <code>Text</code> 无兼容继承关系，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi-nvcall</code></td>
+<td>使用错误对象类型调用非虚成员函数。</td>
+<td><code>Base* p = new Image(); static_cast&lt;Text*&gt;(p)-&gt;Text::NonVirtualMethod();</code>。对象实际不是 <code>Text</code>，检查失败。</td>
+</tr>
+<tr>
+<td><code>-fsanitize=cfi</code></td>
+<td>CFI 总开关；具体检查类别由 <code>cfi-vcall</code>、<code>cfi-icall</code>、<code>cfi-derived-cast</code> 等子选项决定。</td>
+<td>当前工程先关闭默认 CFI 集合，再单独启用 <code>cfi-vcall</code> 与 <code>cfi-icall</code>。</td>
+</tr>
+<tr>
+<td><code>cfi_vcall_icall_only = true</code></td>
+<td>只检查虚函数调用和间接函数调用，不额外检查错误下转或无关类型转换。</td>
+<td>能拦住伪造 vtable 和错误回调；不会启用 <code>cfi-derived-cast</code>、<code>cfi-unrelated-cast</code>、<code>cfi-nvcall</code>。</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="2026-08-28-1">2026-08-28</h2>
+<h3 id="llvm-4">LLVM</h3>
+<p>Instruction Selection</p>
+<ol>
+<li>Instruction Selection（指令选择）解决的是：</li>
+</ol>
+<ul>
+<li>给定一段 target-independent IR，以及目标 CPU 的 ISA，选择一组语义等价的目标机器指令来实现这段 IR，并尽量让最终代码更好。</li>
+</ul>
+<ol start="2">
+<li>在编译器中的位置</li>
+</ol>
+<pre><code>Source
+   │
+   ▼
+Frontend
+   │
+   ▼
+IR
+   │
+   ▼
+Optimizer
+   │
+   ▼
+Instruction Selection
+   │
+   ▼
+Instruction Scheduling
+   │
+   ▼
+Register Allocation
+   │
+   ▼
+Assembly / Machine Code
+</code></pre>
+<ol start="3">
+<li>建模</li>
+</ol>
+<ul>
+<li>Macro Expansion：按照最简单的指令先做生成，然后合并</li>
+<li>Tree Covering: 抽象命令组织成树状，每个节点枚举可能的covering及对应children子树cost之和，用DP算法</li>
+<li>DAG: 现实IR很少能用Tree表示，比如一个变量（节点）被不同位置使用，DAG表示范围变大，NP hard</li>
+<li>Graph: DAG表示限制仍然很多，如跨BB，需要使用一般Graph，NP hard</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="2026-08-31">2026-08-31</h2>
+<h3 id="llvm-5">LLVM</h3>
+<p>Instruction Selection - Tree Covering</p>
+<ol>
+<li>从叶子节点开始计算，增加 nonterminal , 作为不同使用位置（machine grammar）的标志，从而将一个复杂指令拆分成多个（逻辑上，非物理）的简单指令
+nonterminal 不是 IR node。它是 grammar 给一个 subtree 附加的“语义状态”。理解成：如果父 instruction 要使用这个 subtree，那么这个 subtree 能以什么形式交付结果？
+如 add（*addr+offset，reg) 可以拆分成一个目标r的add和一个目标mem的add，从而在匹配时候可以从mem或reg达到最终的add</li>
+<li>进一步的，将部分计算过程放置在编译器生成阶段，也就是在tablegen的td中，描述从不同目标到不同目标的增量代价，编译期间直接查表代替临时计算
+例子：
+假设 compiler 正在编译：</li>
+</ol>
+<pre><code>add(mul(a,b),c)
+</code></pre>
+<p>Twig 式 selector 真正运行时会做类似：</p>
+<pre><code>mul node:
+
+cost[r] = 1
+cost[m] = 0
+
+add node:
+
+try ADD:
+    1 + child0.cost[r] + child1.cost[r]
+    = 2
+
+try MADD:
+    1 + child0.cost[m] + child1.cost[r]
+    = 1
+</code></pre>
+<p>也就是说：
+这些 arithmetic cost calculations 发生在“编译用户程序”的时候</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

@@ -80,6 +80,7 @@
       <p>年月日志、历史日报、调查快照和实验观察保留当时语境。重要纠错通过明确的勘误或后续链接说明，不能静默把旧记录改成后来才知道的结论。主题中的当前解释可以更新，并在必要时链接修正依据。</p>
       <p>月度整理应保留完整技术细节、例子和限定条件，按主题重组，不改写成只有摘要的内容；原年月日志继续保留。实质纠错与归档整理分开处理。</p>
       <p class="note">格式迁移只改变呈现、路径及必要链接，不顺便总结、重写或推导新结论；实质内容调整另行提交，方便检查差异。</p>
+      <p>后续 commit message 使用中文，围绕本次实际改动描述；格式迁移、内容修订和流程切换按可独立检查的范围分别记录。</p>
     </section>
     <section id="daily-notes">
       <h2>日常结论记录</h2>
@@ -105,14 +106,14 @@
     </section>
     <section id="transition">
       <h2>迁移边界与流程盘点</h2>
-      <p>当前已建立约定与共用阅读样式，C++ Proxy 专题和 2026-10-23 日报已试迁移；其余历史正文与日报生产流程尚未切换。以下为已检查到的后续调整点，本表不表示这些调整已完成。</p>
+      <p>年月日志、主题笔记、三个学习专题、研究资料、论文分析及 2026-11-06 之前的历史日报已迁移为 HTML。协作入口、技能、提示词和状态文件保留现有格式；2026-11-06 当天日报与持续产出流程留待下一阶段同步切换。</p>
       <details>
         <summary>查看后续需要同步调整的 5 项流程</summary>
         <table class="table-stack">
           <caption>后续格式切换涉及的入口</caption>
           <thead><tr><th scope="col">入口</th><th scope="col">当前依赖与后续工作</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><a href="../learning-plans/README.md">专题组织约定</a></th><td>C++ Proxy 已使用 README.html 和 resources.html，继续学习提示词和链接同步切换；其余专题仍使用现有入口，按批次迁移。</td></tr>
+            <tr><th scope="row"><a href="../learning-plans/README.md">专题组织约定</a></th><td>三个专题均已使用 README.html，正文链接和继续学习提示词中的材料路径同步切换；专题索引保留为 Markdown 协作入口。</td></tr>
             <tr><th scope="row"><a href="../llm-daily/AI前沿日报/PROMPT.md">日报提示词</a></th><td>多处指定 YYYY-MM-DD.md 和 Markdown 正文；切换输出时保留扫描、证据判断、cursor 推进及先日报后状态的主路径。</td></tr>
             <tr><th scope="row"><a href="../llm-daily/skills/learning-material-analysis/SKILL.md">学习材料分析技能</a>及<a href="../llm-daily/skills/learning-material-analysis/references/output-template.md">输出模板</a></th><td>现有 Markdown 报告与 YAML 知识卡模板；后续适配学习正文的 HTML 保存方式，保留证据、不确定性及分析规则。</td></tr>
             <tr><th scope="row">仓库外日报技能与自动化</th><td><code>/Users/ych/.codex/skills/ai-frontier-daily/SKILL.md</code> 读取现有提示词与状态；<code>/Users/ych/.codex/automations/ai-2/automation.toml</code> 的任务指令仍指定 YYYY-MM-DD.md。切换时同步检查，保留现有聊天、调度和用户设置。</td></tr>
