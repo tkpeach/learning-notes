@@ -17,7 +17,7 @@ This skill applies only to the AI daily report at `/Users/ych/ryf/code/learning-
 ## Daily report
 
 - This repository's report body is maintained directly as `YYYY-MM-DD.html`; `PROMPT.md` and `ReviewState.md` remain Markdown control files. Read the repository's [learning conventions](../../docs/learning-conventions.html) for HTML presentation, and follow `PROMPT.md` for the report contract.
-- Use the repository's `assets/reading.css` via a relative link. Treat an existing completed HTML report and its state as completed work; do not recreate a Markdown report or rerun discovery merely because its file format changed.
+- Use the repository's `assets/reading.css` via a relative link. Treat an existing completed HTML report and its state as completed work; do not regenerate it or rerun discovery when both are complete.
 - Read `PROMPT.md` and `ReviewState.md` in the report directory on every run. Treat `PROMPT.md` as the authority for sources, the 25-hour scan, per-source cursors, selection, writing, and output rules.
 - Use Asia/Shanghai for the report date and scan window. Write the report and updated state in the existing directory. Do not change `PROMPT.md` during a scheduled report run.
 - Keep process notes and cursor/state data out of the report. Give the final file path briefly, plus a Codex usage update only when the prompt's confirmed-new-announcement rule is met.

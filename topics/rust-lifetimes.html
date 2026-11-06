@@ -106,7 +106,6 @@
 <p><code>let mut text = String::from(&quot;rust&quot;)</code> 创建可修改的所有者绑定，不创建借用。<code>&amp;text</code> 创建共享借用，<code>&amp;mut text</code> 创建可变借用。</p>
 <p>本题中 push_str 临时取得可变借用且不返回借用，调用后借用结束；之后再创建 view 可以通过。格式化打印 text 只需共享借用，能与 view 的共享借用共存。<a href="../learning-plans/rust-lifetimes/exercises/01-reference-validity/case-d-mutate-first.rs">D 实际代码</a> 已编译并运行通过。</p>
 <p>首次迁移回答将 mut 所有者绑定误认为可变借用；已讲解，随后显式绑定/共享借用/可变借用三项分类全部答对。借用范围的独立迁移检验仍需继续。</p>
-<p>后续小节结论随学习补充。</p>
 </section>
 <section class="chapter">
 <h2 id="函数签名中的输入与输出关系">函数签名中的输入与输出关系</h2>
