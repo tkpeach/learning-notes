@@ -19,6 +19,8 @@ For `/Users/ych/ryf/code/learning-notes`, read `YYYY/MM.html` and maintain `topi
 4. Do not summarize, infer new conclusions, remove technical detail, or silently correct substantive claims. List numbering, heading levels, punctuation, whitespace, and code-block presentation may be normalized when that improves structure.
 5. Keep the source monthly log unless the user specifically requests archival removal. This allows a later scheduled run to rescan the entire month and prevents overlooked entries from being lost.
 
+In learning-notes, handle conflicting claims according to [knowledge relations and corrections](../../docs/learning-conventions.html#relations): preserve their sources, conditions, and unresolved differences during organization. Leave substantive corrections to a separate, evidence-backed change; do not manufacture experiments or a completed learning loop to settle them.
+
 ## Completion checks
 
 - Confirm each source entry has a topic destination.
