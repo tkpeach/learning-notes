@@ -21,7 +21,7 @@ AI前沿日报/
 每天生成：
 
 ```text
-AI前沿日报/YYYY-MM-DD.md
+AI前沿日报/YYYY-MM-DD.html
 ```
 
 其中日期使用：
@@ -61,7 +61,7 @@ AI前沿日报/ReviewState.md
         ↓
 生成最终日报
         ↓
-写入 AI前沿日报/YYYY-MM-DD.md
+写入 AI前沿日报/YYYY-MM-DD.html
         ↓
 更新 ReviewState.md
         ↓
@@ -72,7 +72,11 @@ AI前沿日报/ReviewState.md
 
 ## 输出要求
 
-最终日报使用中文 Markdown。
+最终日报使用中文 HTML，直接维护为唯一正文，不生成内容相同的 Markdown 副本。`PROMPT.md` 和 `ReviewState.md` 仍保留 Markdown，分别作为执行规则与运行状态。
+
+HTML 使用 UTF-8、`lang="zh-CN"` 和 viewport，加载 `../../assets/reading.css`。保持一个页面标题、合理的章节层级、稳定锚点及本页目录；长表格和代码在局部滚动，核心结论直接呈现。可参考同目录已有 HTML 日报的结构，不能复制旧日报的内容或结论。
+
+开始执行前检查当天的 HTML 日报与 `ReviewState.md` 是否已完成；已完成则不重复生成，不因格式迁移重新扫描或改写既有结论。
 
 日报文件中**只允许包含最终日报正文**。
 
@@ -99,7 +103,7 @@ AI前沿日报/ReviewState.md
 - 正常情况下只简单说明：
 
 ```text
-日报已写入 AI前沿日报/YYYY-MM-DD.md
+日报已写入 AI前沿日报/YYYY-MM-DD.html
 ```
 
 - 如果本次运行发现了**新的、可确认的 Codex 额度重置 / 临时刷新 / usage limit 变化公告**，则在上述文件完成提示之后，额外在 **Codex 当前窗口**输出一次简短提醒。该提醒不得写入日报文件。
@@ -144,29 +148,26 @@ AI前沿日报/ReviewState.md
 
 日报必须严格使用：
 
-```markdown
-# AI 前沿日报｜YYYY-MM-DD
-
-## Part 1/3
-
-# 今日总览
-
-# 业界进展
-
-## Part 2/3
-
-# 系统与编译器进展
-
-# GitHub 高价值项目洞察
-
-## Part 3/3
-
-# 科研进展
-
-# 本期最值得关注
+```html
+<header>
+  <h1>AI 前沿日报｜YYYY-MM-DD</h1>
+</header>
+<main id="content">
+  <p class="part-label">Part 1/3</p>
+  <section id="overview"><h2>今日总览</h2></section>
+  <section id="industry"><h2>业界进展</h2></section>
+  <p class="part-label">Part 2/3</p>
+  <section id="systems"><h2>系统与编译器进展</h2></section>
+  <section id="github"><h2>GitHub 高价值项目洞察</h2></section>
+  <p class="part-label">Part 3/3</p>
+  <section id="research"><h2>科研进展</h2></section>
+  <section id="focus"><h2>本期最值得关注</h2></section>
+</main>
 ```
 
-“科研进展”下可按需使用 `## 重要会议优秀论文` 子栏目，只在有通过评估的相关内容时出现；不增加固定顶层栏目，也不设置每日篇数配额。
+以上是栏目顺序与层级示意；实际文件须补齐完整 HTML 文档外层、样式链接和导航，并在栏目中填入最终正文。条目标题使用 `h3`，不将所有内容变成同级标题。
+
+“科研进展”下可按需使用 `h3` 层级的“重要会议优秀论文”子栏目，只在有通过评估的相关内容时出现；不增加固定顶层栏目，也不设置每日篇数配额。
 
 无合格内容时写：
 
@@ -1332,7 +1333,7 @@ GitHub 链接官方 repo。
 
 该监控与每日日报扫描在同一次 Codex 任务中执行，但它是一个**独立提醒通道**：
 
-> **监控结果绝不写入 `AI前沿日报/YYYY-MM-DD.md`，只在 Codex 当前任务窗口显示。**
+> **监控结果绝不写入 `AI前沿日报/YYYY-MM-DD.html`，只在 Codex 当前任务窗口显示。**
 
 目的：尽量提前发现 Codex 额度将在未来某个时间被临时重置、刷新、赠送、提高，或者 usage/rate limit 规则发生变化，从而允许用户在重置前合理安排剩余额度。
 
@@ -1463,7 +1464,7 @@ Codex Usage Monitor State
 - 时间尽量转换为 `Asia/Shanghai`；
 - 不推测用户一定具有资格；如果官方只说 eligible users，必须写“符合资格的用户”；
 - 没有可靠官方确认时不要制造提醒；
-- **这一段绝不复制到 `YYYY-MM-DD.md` 日报正文。**
+- **这一段绝不复制到 `YYYY-MM-DD.html` 日报正文。**
 
 ---
 
@@ -1471,11 +1472,13 @@ Codex Usage Monitor State
 
 完成全部扫描、判断、去重、补漏和复评之后：
 
-将最终 Markdown 日报写入：
+将最终 HTML 日报写入：
 
 ```text
-AI前沿日报/YYYY-MM-DD.md
+AI前沿日报/YYYY-MM-DD.html
 ```
+
+先核对 HTML 正文完整、链接和锚点有效；可从仓库根目录执行 `python3 scripts/check_html.py llm-daily/AI前沿日报/YYYY-MM-DD.html`。结构检查不替代内容核验或真实阅读，未完成视觉检查时如实说明，不把检查报告写入日报正文。
 
 然后更新：
 

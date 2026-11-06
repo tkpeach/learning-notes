@@ -40,6 +40,7 @@
           <tr><th scope="row"><code>research/</code></th><td>带日期的调查、候选方案及证据，注明适用时间和条件。</td></tr>
           <tr><th scope="row"><code>llm-daily/</code></th><td>技术情报、论文等材料分析、阅读线索和复评状态；正文与运行规则、状态分别维护。</td></tr>
           <tr><th scope="row"><code>docs/</code></th><td>仓库内容的组织与维护约定，不承载专题知识或日常执行流水。</td></tr>
+          <tr><th scope="row"><code>skills/</code></th><td>受版本管理的日报与月度整理技能正文；全局技能入口读取这里的规则，不另行复制维护。</td></tr>
         </tbody>
       </table>
       <p class="note">先沿用现有目录，不为分类预建空目录。同一主题可以有路线、讲义、复习卡和学习日志，各自服务不同用途，通过链接关联。</p>
@@ -106,21 +107,21 @@
     </section>
     <section id="transition">
       <h2>迁移边界与流程盘点</h2>
-      <p>年月日志、主题笔记、三个学习专题、研究资料、论文分析及 2026-11-06 之前的历史日报已迁移为 HTML。协作入口、技能、提示词和状态文件保留现有格式；2026-11-06 当天日报与持续产出流程留待下一阶段同步切换。</p>
+      <p>学习正文及截至 2026-11-06 的全部已有日报均已迁移为 HTML。日报、月度整理和材料分析规则已同步为直接维护 HTML；协作入口、技能、提示词和运行状态保留 Markdown。</p>
       <details>
-        <summary>查看后续需要同步调整的 5 项流程</summary>
+        <summary>查看 5 项流程与维护入口</summary>
         <table class="table-stack">
-          <caption>后续格式切换涉及的入口</caption>
+          <caption>格式切换后的规则归属</caption>
           <thead><tr><th scope="col">入口</th><th scope="col">当前依赖与后续工作</th></tr></thead>
           <tbody>
             <tr><th scope="row"><a href="../learning-plans/README.md">专题组织约定</a></th><td>三个专题均已使用 README.html，正文链接和继续学习提示词中的材料路径同步切换；专题索引保留为 Markdown 协作入口。</td></tr>
-            <tr><th scope="row"><a href="../llm-daily/AI前沿日报/PROMPT.md">日报提示词</a></th><td>多处指定 YYYY-MM-DD.md 和 Markdown 正文；切换输出时保留扫描、证据判断、cursor 推进及先日报后状态的主路径。</td></tr>
-            <tr><th scope="row"><a href="../llm-daily/skills/learning-material-analysis/SKILL.md">学习材料分析技能</a>及<a href="../llm-daily/skills/learning-material-analysis/references/output-template.md">输出模板</a></th><td>现有 Markdown 报告与 YAML 知识卡模板；后续适配学习正文的 HTML 保存方式，保留证据、不确定性及分析规则。</td></tr>
-            <tr><th scope="row">仓库外日报技能与自动化</th><td><code>/Users/ych/.codex/skills/ai-frontier-daily/SKILL.md</code> 读取现有提示词与状态；<code>/Users/ych/.codex/automations/ai-2/automation.toml</code> 的任务指令仍指定 YYYY-MM-DD.md。切换时同步检查，保留现有聊天、调度和用户设置。</td></tr>
-            <tr><th scope="row">仓库外月度整理技能</th><td><code>/Users/ych/.codex/skills/monthly-learning-note-organization/SKILL.md</code> 当前按 Markdown 检查；后续适配 HTML，同时保留技术细节与原日志。关联任务如有路径或格式约定，届时一并核对。</td></tr>
+            <tr><th scope="row"><a href="../llm-daily/AI前沿日报/PROMPT.md">日报提示词</a></th><td>输出 YYYY-MM-DD.html，复用阅读样式；扫描、证据判断、cursor 推进及先日报后状态的主路径保持不变，ReviewState.md 不因正文迁移而重写。</td></tr>
+            <tr><th scope="row"><a href="../llm-daily/skills/learning-material-analysis/SKILL.md">学习材料分析技能</a>及<a href="../llm-daily/skills/learning-material-analysis/references/output-template.md">输出模板</a></th><td>对话可用 Markdown，保存到本仓库时直接维护 HTML；知识卡片字段按需呈现，证据、不确定性及分析规则保持不变。</td></tr>
+            <tr><th scope="row">日报技能与既有自动化</th><td><a href="../skills/ai-frontier-daily/SKILL.md">仓库内日报技能</a>维护实际流程，全局 <code>/Users/ych/.codex/skills/ai-frontier-daily/SKILL.md</code> 只作入口。既有自动化 <code>ai-2</code> 已同步为 HTML 输出，原聊天、调度和用户设置保留。</td></tr>
+            <tr><th scope="row">月度整理技能与既有自动化</th><td><a href="../skills/monthly-learning-note-organization/SKILL.md">仓库内月度整理技能</a>读取 YYYY/MM.html 并维护 topics/*.html，保留技术细节与原日志。全局技能入口及既有自动化 <code>automation</code> 已同步为 HTML，原聊天与调度保留。</td></tr>
           </tbody>
         </table>
-        <p>持续产出中的材料，其路径迁移与仓库内生产规则在同一提交切换；仓库外技能与自动化另行同步确认，仓库提交不能代表外部修改已生效。过渡期不因目标格式而抢先改变既有任务。</p>
+        <p>本次已核对全局技能入口及两个既有自动化的格式切换。仓库外配置不会随 Git 自动同步；换设备或重新绑定任务时，需要将全局入口指向实际仓库位置，并通过自动化工具核对既有任务，避免重复创建或改变调度。</p>
       </details>
       <p>各批次核对内容保留、链接与必要的页面展示即可；全文搜索、复杂交互、进度同步及历史实验补验按后续实际需要安排。</p>
     </section>

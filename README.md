@@ -42,6 +42,7 @@
 
 - [C++ Proxy 专题](learning-plans/cpp-proxy/README.html)：讲义、源码导读、练习与复习卡。
 - [2026-10-23 AI 前沿日报](llm-daily/AI前沿日报/2026-10-23.html)：历史日报阅读样本。
+- [2026-11-06 AI 前沿日报](llm-daily/AI前沿日报/2026-11-06.html)：本次格式切换时的最新日报。
 - [编译器开源候选仓库](research/compiler-open-source-projects.html)：研究调查与关联证据入口。
 - [ZGCM-1 论文分析](llm-daily/论文分析/ZGCM-1：完整训练链路、踩坑与复现成本.html)：训练链路、证据边界与复现成本。
 
