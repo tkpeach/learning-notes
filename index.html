@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工程学习笔记</title>
+  <link rel="stylesheet" href="assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="README.md">仓库说明</a> · <a href="docs/learning-conventions.html">组织与维护约定</a></p>
+    <div class="eyebrow">工程学习 · 理解机制 · 持续积累</div>
+    <h1>工程学习笔记</h1>
+    <p class="lead">从一个专题开始，查阅已有概念，或回看当时的学习记录。材料、问题与实践彼此连接，在使用中持续体验、反馈和完善。</p>
+  </header>
+  <nav aria-label="本页目录">
+    <p>从这里开始</p>
+    <ul>
+      <li><a href="#courses">专题学习</a></li>
+      <li><a href="#topics">概念与复习</a></li>
+      <li><a href="#logs">年月日志</a></li>
+      <li><a href="#reading">日报与深入阅读</a></li>
+      <li><a href="#research">研究与调查</a></li>
+      <li><a href="#access">阅读与访问</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+    <section id="courses">
+      <h2>专题学习</h2>
+      <p>沿路线系统学习，或从学习记录中的下次起点继续。讲义与练习材料齐备，不等于学习已经完成。</p>
+      <div class="entry-grid">
+        <article class="entry-card">
+          <h3><a href="learning-plans/mlir/README.html">MLIR</a></h3>
+          <p>从 IR、Dialect 和控制流，到 C++ API、变换与降低抽象。</p>
+          <a href="learning-plans/mlir/chapter-09-learning-log.html">第 09 章学习记录</a>
+        </article>
+        <article class="entry-card">
+          <h3><a href="learning-plans/rust-lifetimes/README.html">Rust 生命周期</a></h3>
+          <p>引用有效性、生命周期约束、所有权与编译器机制。</p>
+          <a href="learning-plans/rust-lifetimes/learning-log.html#下次起点">从下次起点继续</a>
+        </article>
+        <article class="entry-card">
+          <h3><a href="learning-plans/cpp-proxy/README.html">C++ Proxy</a></h3>
+          <p>表达式接口、类型擦除、所有权及工程取舍。</p>
+          <a href="learning-plans/cpp-proxy/review.html">打开复习卡</a>
+        </article>
+      </div>
+      <p class="section-more"><a href="learning-plans/index.html">全部专题材料、练习与记录 →</a></p>
+    </section>
+    <section id="topics">
+      <h2>概念与复习</h2>
+      <p>按主题回看结论、机制和适用边界，部分主题仍在逐步整理。</p>
+      <ul class="catalog-list">
+        <li><a href="topics/cpp-language.html">C++ 语言</a>：类型、表达式与语言机制。</li>
+        <li><a href="topics/cpp-memory-model.html">C++ 内存模型</a>：原子操作与并发主题入口。</li>
+        <li><a href="topics/compiler-llvm.html">编译器与 LLVM</a>：SSA、指令选择与编译基础设施。</li>
+        <li><a href="topics/rust-lifetimes.html">Rust 生命周期</a>：结论速查与折叠自测。</li>
+        <li><a href="topics/llm-systems.html">LLM 系统</a>：Agent Harness 与系统设计记录。</li>
+      </ul>
+      <p><a href="topics/index.html">全部主题，包括 EDA、逻辑综合与 CFI →</a></p>
+    </section>
+    <section id="logs">
+      <h2>年月日志</h2>
+      <p>保留当时学到的少量结论与时间线，不将后来掌握的知识倒写成当时的认识。</p>
+      <p><a href="2026/index.html">2026 年学习日志 →</a></p>
+    </section>
+    <section id="reading">
+      <h2>日报与深入阅读</h2>
+      <div class="entry-grid">
+        <article class="entry-card">
+          <h3><a href="llm-daily/AI前沿日报/index.html">AI 前沿日报</a></h3>
+          <p>按日期浏览技术进展、证据边界与学习线索。</p>
+        </article>
+        <article class="entry-card">
+          <h3><a href="llm-daily/论文分析/index.html">论文与材料分析</a></h3>
+          <p>深入理解方法、真实差异、训练链路与复现成本。</p>
+        </article>
+      </div>
+    </section>
+    <section id="research">
+      <h2>研究与调查</h2>
+      <p>调查结论与其日期、条件和证据一起阅读。历史快照保留语境，当前判断从维护入口查阅。</p>
+      <ul>
+        <li><a href="research/compiler-open-source-projects.html">编译器开源候选仓库</a>：定位、现状与实际入门成本。</li>
+        <li><a href="research/compiler-project-directions.html">编译器项目方向</a>：方向评估与学习投入。</li>
+      </ul>
+      <p><a href="research/index.html">全部调查、Issue/PR 分析与历史归档 →</a></p>
+    </section>
+    <section id="access">
+      <h2>阅读与访问</h2>
+      <p>在本机打开这份首页即可开始阅读，保持页面、共用样式和附件的相对位置。手机或平板与电脑处于同一局域网时，也可以通过阅读服务访问。</p>
+      <details>
+        <summary>查看本机与同局域网的访问方式</summary>
+        <p>在仓库目录执行以下命令，仅供本机访问：</p>
+        <pre><code class="language-bash">python3 scripts/serve_reading.py</code></pre>
+        <p>浏览器打开 <code>http://127.0.0.1:8765/</code>。需要手机或平板访问时，在同一网络下改为：</p>
+        <pre><code class="language-bash">python3 scripts/serve_reading.py --lan</code></pre>
+        <p>其他设备打开 <code>http://电脑的局域网IP:8765/</code>；局域网 IP 可在电脑当前网络设置中查看。电脑需保持服务运行，结束时在终端按 Ctrl+C。可用 <code>--port</code> 指定其他端口。</p>
+        <p>这是同局域网访问方式，不是公开的固定网址。也可以将完整仓库同步到另一台可打开本地 HTML 的设备后阅读；相对链接无需修改。</p>
+      </details>
+      <p class="section-more"><a href="docs/learning-conventions.html">阅读与维护约定 →</a></p>
+    </section>
+  </main>
+  <footer>学习内容直接维护为 HTML · 在实际使用中持续改进</footer>
+</body>
+</html>

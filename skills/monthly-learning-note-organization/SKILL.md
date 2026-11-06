@@ -22,5 +22,6 @@ For `/Users/ych/ryf/code/learning-notes`, read `YYYY/MM.html` and maintain `topi
 ## Completion checks
 
 - Confirm each source entry has a topic destination.
+- In learning-notes, refresh the HTML catalogs with `python3 scripts/update_reading_indexes.py` after adding notes or changing titles; the script updates navigation only, not learning bodies.
 - In learning-notes, run `python3 scripts/check_html.py` for the affected HTML and verify index links. Elsewhere, check the native format and links.
 - Preserve unrelated working-tree changes.

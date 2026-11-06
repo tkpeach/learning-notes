@@ -7,6 +7,7 @@
 # 学习内容维护
 
 - 先读 [仓库首页](README.md) 与 [学习内容组织与维护约定](docs/learning-conventions.html)，再按任务读取专题入口；不要依赖旧聊天推断学习进度。
+- 阅读总入口为 [index.html](index.html)；新增材料或修改标题后运行 `python3 scripts/update_reading_indexes.py` 更新分类目录，目录生成不替代正文维护。
 - 学习正文以直接维护的 HTML 为目标，按批次迁移；过渡期的格式、内容保留和流程切换遵循维护约定，不提前改变现有日报等主路径。
 - 新建或调整 HTML 时遵循[阅读体验要求](docs/learning-conventions.html#readability)：按阅读用途设计版式，保证导航、行宽、层级和窄屏可读性，不止将 Markdown 标签机械替换为 HTML。
 - 支持专题学习、问题驱动、材料阅读和实践观察；不强制补齐实验或学习闭环，不把助手演示、材料准备写成学习者掌握。

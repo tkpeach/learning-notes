@@ -9,7 +9,7 @@
 <body>
   <a class="skip-link" href="#content">跳到正文</a>
   <header>
-    <p><a href="../README.md">仓库首页</a></p>
+    <p><a href="../index.html">学习首页</a></p>
     <div class="eyebrow">阅读 · 整理 · 持续积累</div>
     <h1>学习内容组织与维护约定</h1>
     <p class="lead">帮助学习内容持续积累、便于回看和继续学习。先完成格式与入口的基础整理，后续在使用中持续体验、反馈、优化，不要求一次补齐所有材料或实验。</p>
@@ -20,6 +20,7 @@
       <li><a href="#organization">内容来源与目录职责</a></li>
       <li><a href="#format">格式与唯一来源</a></li>
       <li><a href="#readability">阅读体验要求</a></li>
+      <li><a href="#navigation">入口与目录维护</a></li>
       <li><a href="#maintenance">合并、修订与历史记录</a></li>
       <li><a href="#daily-notes">日常结论记录</a></li>
       <li><a href="#learning">学习过程与持续反馈</a></li>
@@ -70,6 +71,16 @@
       </ul>
       <p class="note">这些要求是阅读效果的基线，不规定固定配色、卡片数量或交互数量。公共样式逐步共用，具体问题在“体验—反馈—优化”中持续解决。</p>
       <p>共用样式为 <code>assets/reading.css</code>，页面用相对路径加载，无需构建即可阅读。执行 <code>python3 scripts/check_html.py</code> 可检查现有 HTML 的标签嵌套、重复 ID、本地资源与章节链接；它不检查外部网页，也不替代桌面与窄屏的实际阅读检查。</p>
+    </section>
+    <section id="navigation">
+      <h2>入口与目录维护</h2>
+      <p><a href="../index.html">学习首页</a>是阅读总入口，连接专题、主题笔记、年月日志、日报、材料分析与研究资料。正文页可返回首页及所属分类，协作说明仍保留在 README.md。</p>
+      <p>分类目录从实际存在的 HTML 页面标题生成，避免维护第二份内容清单。新增材料、修改标题或移动文件后运行：</p>
+      <pre><code class="language-bash">python3 scripts/update_reading_indexes.py
+python3 scripts/check_html.py</code></pre>
+      <p>目录脚本只更新各分类的 index.html，不改写学习正文，也不创建缺失日期的日报。新增专题时扩展脚本的专题分组，并在首页补充入口；首页的说明与阅读建议直接维护。</p>
+      <p>本机直接打开首页即可阅读；同局域网跨设备使用方式见<a href="../index.html#access">阅读与访问</a>。阅读服务默认只绑定本机，使用 <code>--lan</code> 才允许同局域网设备访问；服务只提供 HTML 页面和页面明确引用的材料，不提供仓库目录列表及未引用的运行状态。</p>
+      <p class="note">当前提供本地与同局域网访问，没有创建公开托管或固定网址。已完成结构、引用和入口连通性检查；实际手机阅读与视觉体验继续依据反馈改善。</p>
     </section>
     <section id="maintenance">
       <h2>合并、修订与历史记录</h2>

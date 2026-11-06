@@ -1478,7 +1478,7 @@ Codex Usage Monitor State
 AI前沿日报/YYYY-MM-DD.html
 ```
 
-先核对 HTML 正文完整、链接和锚点有效；可从仓库根目录执行 `python3 scripts/check_html.py llm-daily/AI前沿日报/YYYY-MM-DD.html`。结构检查不替代内容核验或真实阅读，未完成视觉检查时如实说明，不把检查报告写入日报正文。
+从仓库根目录运行 `python3 scripts/update_reading_indexes.py`，将新日报纳入对应年月的 HTML 分类目录；目录由实际存在的日报文件生成，不创建缺失日期的日报，也不修改已有正文。核对 HTML 正文完整、链接和锚点有效，可运行 `python3 scripts/check_html.py` 检查正文与目录。结构检查不替代内容核验或真实阅读，未完成视觉检查时如实说明，不把检查报告写入日报正文。
 
 然后更新：
 

@@ -126,3 +126,13 @@ figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
 @media (max-width: 760px) {
   nav { max-height: 32vh; overflow-y: auto; }
 }
+
+/* Catalogs group existing materials without imposing a layout on lesson content. */
+.entry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin: 24px 0; }
+.entry-card { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 8px; }
+.entry-card p { color: var(--muted); font-size: .9rem; }
+.entry-card > :last-child { margin-bottom: 0; }
+.section-more { margin-top: 24px; }
+.catalog-list { list-style: none; padding: 0; }
+.catalog-list li { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.catalog-list li:last-child { border-bottom: 0; }
