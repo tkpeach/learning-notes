@@ -36,7 +36,12 @@
 - [学习专题目录与组织约定](learning-plans/README.md)
 - [MLIR：从零开始的学习计划、独立提示词与练习](learning-plans/mlir/README.md)
 - [Rust 生命周期：1–2 小时入门与练习](learning-plans/rust-lifetimes/README.md)
-- [C++ Proxy：使用现状、运行时多态、所有权与实现原理](learning-plans/cpp-proxy/README.md)
+- [C++ Proxy：使用现状、运行时多态、所有权与实现原理](learning-plans/cpp-proxy/README.html)
+
+## HTML 阅读试点
+
+- [C++ Proxy 专题](learning-plans/cpp-proxy/README.html)：讲义、源码导读、练习与复习卡。
+- [2026-10-23 AI 前沿日报](llm-daily/AI前沿日报/2026-10-23.html)：历史日报阅读样本。
 
 ## Recording Rule
 

@@ -4,100 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>学习内容组织与维护约定</title>
-  <style>
-    :root {
-      color-scheme: light dark;
-      --bg: #f5f6f2;
-      --paper: #fff;
-      --ink: #24332e;
-      --muted: #596b63;
-      --line: #dbe3dc;
-      --accent: #23634c;
-      --soft: #edf5ef;
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
-    body {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 48px 32px 72px;
-      display: grid;
-      grid-template-columns: 210px minmax(0, 1fr);
-      gap: 32px 40px;
-      background: var(--bg);
-      color: var(--ink);
-      font: 17px/1.9 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      overflow-wrap: anywhere;
-    }
-    a { color: var(--accent); text-underline-offset: .22em; }
-    a:hover { text-decoration-thickness: 2px; }
-    a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
-    .skip-link { position: absolute; top: -100px; left: 16px; padding: 8px 16px; background: var(--paper); }
-    .skip-link:focus { top: 12px; }
-    header { grid-column: 1 / -1; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-    header > p:first-child { margin: 0 0 22px; font-size: .85rem; }
-    .eyebrow { color: var(--accent); font-size: .8rem; font-weight: 650; letter-spacing: .12em; }
-    h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.4; letter-spacing: -.035em; margin: 8px 0 16px; }
-    .lead { max-width: 48em; color: var(--muted); margin-bottom: 0; }
-    nav { position: sticky; top: 28px; align-self: start; font-size: .88rem; }
-    nav > p { margin: 0 0 12px; color: var(--muted); font-size: .75rem; letter-spacing: .12em; }
-    nav ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
-    nav a { display: block; padding: 9px 0 9px 16px; text-decoration: none; }
-    nav a:hover { background: var(--soft); border-radius: 0 6px 6px 0; }
-    main { min-width: 0; }
-    section { padding: 30px 34px; margin-bottom: 24px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
-    h2 { margin: 0 0 18px; font-size: 1.35rem; line-height: 1.5; letter-spacing: -.02em; }
-    h3 { font-size: 1rem; line-height: 1.6; margin: 0 0 8px; }
-    p { margin: 0 0 18px; }
-    section > :last-child { margin-bottom: 0; }
-    ul { padding-left: 1.3em; margin: 0 0 20px; }
-    li { padding-left: .15em; margin: 0 0 12px; }
-    li::marker { color: var(--accent); }
-    strong { font-weight: 650; }
-    code { font: .86em/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--soft); border-radius: 4px; padding: .13em .35em; overflow-wrap: anywhere; }
-    table { border-collapse: collapse; width: 100%; margin: 24px 0; font-size: .9rem; }
-    caption { text-align: left; font-size: .8rem; color: var(--muted); margin-bottom: 10px; }
-    th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 14px 12px; }
-    thead th { background: var(--soft); font-weight: 600; }
-    tbody th { width: 30%; font-weight: 550; }
-    blockquote { margin: 24px 0; padding: 22px 24px; background: var(--soft); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; }
-    blockquote > :last-child { margin-bottom: 0; }
-    .note { padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--soft); border-radius: 0 8px 8px 0; }
-    details { margin-top: 20px; }
-    summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 12px 0; }
-    details[open] summary { margin-bottom: 12px; }
-    footer { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; padding-top: 8px; border-top: 1px solid var(--line); }
-    @media (max-width: 760px) {
-      body { display: block; padding: 24px 16px 40px; font-size: 16px; }
-      header { margin-bottom: 24px; }
-      nav { position: static; margin-bottom: 24px; }
-      nav ul { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
-      nav li { margin: 0; padding: 0; }
-      nav a { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: .8rem; }
-      section { padding: 24px 20px; }
-      table, tbody, tr, tbody th, td { display: block; width: 100%; }
-      caption { display: block; }
-      thead { display: none; }
-      tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
-      th, td { padding: 4px 0; border: 0; }
-      tbody th { font-weight: 650; }
-      blockquote { padding: 18px; }
-      footer { margin-top: 28px; }
-    }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg: #151d1a; --paper: #1c2721; --ink: #e2eae4; --muted: #a9b9ae; --line: #34463b; --accent: #9ed5b8; --soft: #26382c; }
-    }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
-    @media print {
-      :root { color-scheme: light; --bg: #fff; --paper: #fff; --ink: #111; --muted: #444; --line: #ccc; --accent: #222; --soft: #f5f5f5; }
-      body { display: block; max-width: none; padding: 0; font-size: 11pt; }
-      nav, .skip-link, footer { display: none; }
-      section { padding: 18px 0; border: 0; border-radius: 0; }
-      h2, h3 { break-after: avoid; }
-      tr, blockquote { break-inside: avoid; }
-      details::details-content { content-visibility: visible; }
-    }
-  </style>
+  <link rel="stylesheet" href="../assets/reading.css">
 </head>
 <body>
   <a class="skip-link" href="#content">跳到正文</a>
@@ -123,7 +30,7 @@
     <section id="organization">
       <h2>内容来源与目录职责</h2>
       <p>内容可以来自专题学习、具体问题、材料阅读或实践观察。按目标、概念依赖、材料脉络或实际问题组织，不为满足模板虚构问题、失败案例或实验。</p>
-      <table>
+      <table class="table-stack">
         <caption>现有目录的职责</caption>
         <thead><tr><th scope="col">位置</th><th scope="col">用途</th></tr></thead>
         <tbody>
@@ -145,7 +52,7 @@
         <li><code>README.md</code>、<code>AGENTS.md</code>、<code>SKILL.md</code> 等协作或工具入口保留所需格式。提示词、状态和技能参考文件按其用途及调用关系处理，不强制改成 HTML。</li>
         <li>代码、输入、CSV、JSON 等实验或证据文件保留原格式。文档格式限制不适用于这些材料，也不适用于共用 CSS、JavaScript 等阅读资源。</li>
         <li>一种完整解释尽量在一个位置维护，其他材料链接引用；讲义的必要前置知识、复习卡短答案和日常结论可以重复，不为去重破坏独立阅读。</li>
-        <li>页面保留可读的 HTML 源码、合理的标题层级和稳定锚点。共用样式与脚本在后续阶段建立，避免逐页复制大段公共代码。</li>
+        <li>页面保留可读的 HTML 源码、合理的标题层级和稳定锚点。共用样式维护在 assets/reading.css；交互优先使用原生 HTML，需要脚本时再按需共用，避免逐页复制大段公共代码。</li>
       </ul>
     </section>
     <section id="readability">
@@ -161,6 +68,7 @@
         <li><strong>按实际体验改进。</strong>新增或明显改变版式时，检查代表页面的桌面与窄屏阅读、目录跳转和折叠操作；如工具无法预览，说明未完成视觉核验，不以结构检查替代实际阅读反馈。</li>
       </ul>
       <p class="note">这些要求是阅读效果的基线，不规定固定配色、卡片数量或交互数量。公共样式逐步共用，具体问题在“体验—反馈—优化”中持续解决。</p>
+      <p>共用样式为 <code>assets/reading.css</code>，页面用相对路径加载，无需构建即可阅读。执行 <code>python3 scripts/check_html.py</code> 可检查现有 HTML 的标签嵌套、重复 ID、本地资源与章节链接；它不检查外部网页，也不替代桌面与窄屏的实际阅读检查。</p>
     </section>
     <section id="maintenance">
       <h2>合并、修订与历史记录</h2>
@@ -197,14 +105,14 @@
     </section>
     <section id="transition">
       <h2>迁移边界与流程盘点</h2>
-      <p>当前仅建立约定；历史正文、专题入口与生产流程尚未切换。以下为已检查到的后续调整点，本表不表示这些调整已完成。</p>
+      <p>当前已建立约定与共用阅读样式，C++ Proxy 专题和 2026-10-23 日报已试迁移；其余历史正文与日报生产流程尚未切换。以下为已检查到的后续调整点，本表不表示这些调整已完成。</p>
       <details>
         <summary>查看后续需要同步调整的 5 项流程</summary>
-        <table>
+        <table class="table-stack">
           <caption>后续格式切换涉及的入口</caption>
           <thead><tr><th scope="col">入口</th><th scope="col">当前依赖与后续工作</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><a href="../learning-plans/README.md">专题组织约定</a></th><td>当前约定专题入口为 README.md、资料页为 resources.md；迁移专题时同步修改文件名约定、继续学习提示词和链接。</td></tr>
+            <tr><th scope="row"><a href="../learning-plans/README.md">专题组织约定</a></th><td>C++ Proxy 已使用 README.html 和 resources.html，继续学习提示词和链接同步切换；其余专题仍使用现有入口，按批次迁移。</td></tr>
             <tr><th scope="row"><a href="../llm-daily/AI前沿日报/PROMPT.md">日报提示词</a></th><td>多处指定 YYYY-MM-DD.md 和 Markdown 正文；切换输出时保留扫描、证据判断、cursor 推进及先日报后状态的主路径。</td></tr>
             <tr><th scope="row"><a href="../llm-daily/skills/learning-material-analysis/SKILL.md">学习材料分析技能</a>及<a href="../llm-daily/skills/learning-material-analysis/references/output-template.md">输出模板</a></th><td>现有 Markdown 报告与 YAML 知识卡模板；后续适配学习正文的 HTML 保存方式，保留证据、不确定性及分析规则。</td></tr>
             <tr><th scope="row">仓库外日报技能与自动化</th><td><code>/Users/ych/.codex/skills/ai-frontier-daily/SKILL.md</code> 读取现有提示词与状态；<code>/Users/ych/.codex/automations/ai-2/automation.toml</code> 的任务指令仍指定 YYYY-MM-DD.md。切换时同步检查，保留现有聊天、调度和用户设置。</td></tr>

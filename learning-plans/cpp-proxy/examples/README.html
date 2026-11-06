@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>示例、练习与复现</title>
+  <link rel="stylesheet" href="../../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../../README.md">仓库首页</a> · <a href="../README.html">专题入口</a></p>
+    <div class="eyebrow">C++ Proxy · 专题学习</div>
+    <h1>示例、练习与复现</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#环境与取得依赖">环境与取得依赖</a></li>
+      <li><a href="#编译失败实验">编译失败实验</a></li>
+      <li><a href="#练习保存规则">练习保存规则</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="../README.html">学习入口</a> · <a href="../lesson.html">讲义</a> · <a href="../learning-log.html">学习日志</a></p>
+<p>四个正常程序是教学起点，断言用于验证关键语义，不是性能测试。失败文件保持独立，不纳入普通构建。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>文件</th>
+<th>观察点</th>
+<th>已核对的输出/诊断</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="01-basic.cpp">01-basic.cpp</a></td>
+<td>相同业务逻辑的 virtual 与 Proxy 路径</td>
+<td><code>proxy=37 virtual=37</code></td>
+</tr>
+<tr>
+<td><a href="02-ownership.cpp">02-ownership.cpp</a></td>
+<td>借用、共享、独立值、独占移动、view、空状态</td>
+<td><code>borrow=3 shared=11 value=20/21 unique=30</code>；<code>empty=false stored-null=true</code></td>
+</tr>
+<tr>
+<td><a href="03-expressions.cpp">03-expressions.cpp</a></td>
+<td>ADL 自由函数、direct 与 indirect、4.1 invoke</td>
+<td><code>reading:42 owners=2</code></td>
+</tr>
+<tr>
+<td><a href="04-erasure-model.cpp">04-erasure-model.cpp</a></td>
+<td>手写单能力借用类型擦除</td>
+<td><code>erased=37</code></td>
+</tr>
+<tr>
+<td><a href="05-constraints-fail.cpp">05-constraints-fail.cpp</a></td>
+<td>四类约束失败</td>
+<td>四个 CASE 都应编译失败，原因见下文</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="环境与取得依赖">环境与取得依赖</h2>
+<p>2026-10-20 实际环境：macOS arm64；Apple Clang <code>17.0.0 (clang-1700.0.13.5)</code>；CMake <code>4.2.3</code>。依赖为官方 Proxy <code>4.1.0</code>，提交 <code>1c7ca609aba6d73df06183c14db9d2d210399af3</code>。本次通过官方源码目录集成，没有验证 vcpkg/Conan 安装。</p>
+<p>上游 README 列的最低版本为 GCC 13.1、Clang 16.0.0、MSVC 19.31、NVIDIA HPC 24.1、Intel oneAPI 2024.0；Apple Clang 版本号不能直接当成上游 Clang 版本号。实际工具链还需试编译。</p>
+<p>从仓库根目录执行：</p>
+<pre><code class="language-bash">git clone --depth 1 --branch 4.1.0 https://github.com/ngcpp/proxy.git /private/tmp/learning-proxy-4.1.0
+git -C /private/tmp/learning-proxy-4.1.0 rev-parse HEAD
+cmake -S learning-plans/cpp-proxy/examples -B /private/tmp/learning-proxy-build -DPROXY_SOURCE_DIR=/private/tmp/learning-proxy-4.1.0 -DCMAKE_BUILD_TYPE=Debug
+cmake --build /private/tmp/learning-proxy-build -j 4
+ctest --test-dir /private/tmp/learning-proxy-build --output-on-failure
+</code></pre>
+<p>依赖目录已经存在时跳过 clone，先核对提交，不覆盖已有目录。临时路径被清理后再取得。Windows/Linux 可换成自己的源码和构建路径。CMake 最低 3.28，示例目标通过上游 <code>msft_proxy4::proxy</code> 接入；Debug 保留 assert 检查。</p>
+<p>实际结果：4/4 通过。<strong>C++20 模式构建有警告</strong>：Apple Clang 报上游 <code>PRO4D_STATIC_CALL</code> 使用 static call operator 是 C++23 扩展。源码按 <code>__cpp_static_call_operator</code> 选择此优化分支；本机该特性宏在 C++20 模式也可见。本次没有修改依赖或屏蔽警告，不能把结果说成严格无扩展 C++20 验证。启用 <code>-Werror</code> / 严格语言诊断的项目要单独处理工具链兼容性。</p>
+<p>只想直接编译一个例子：</p>
+<pre><code class="language-bash">clang++ -std=c++20 -I/private/tmp/learning-proxy-4.1.0/include learning-plans/cpp-proxy/examples/01-basic.cpp -o /private/tmp/proxy-basic
+/private/tmp/proxy-basic
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="编译失败实验">编译失败实验</h2>
+<p>先自己判断每种 CASE，再执行。以下命令的非零退出是预期行为，但仍需核对错误原因。将 <code>CASE=1</code> 分别改成 2、3、4；每次把完整诊断保存到临时文件也可以。</p>
+<pre><code class="language-bash">clang++ -std=c++20 -fsyntax-only -ferror-limit=3 -I/private/tmp/learning-proxy-4.1.0/include -DCASE=1 learning-plans/cpp-proxy/examples/05-constraints-fail.cpp
+</code></pre>
+<details><summary>实际验证的诊断与解释（做完预测后展开）</summary>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>CASE</th>
+<th>原因</th>
+<th>本机诊断核心</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Missing 没有 read</td>
+<td><code>required convention not implemented</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>Throws::read 不是 noexcept，无法满足声明的无抛出能力</td>
+<td><code>required convention not implemented</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>unique_ptr 不能满足可复制 facade</td>
+<td><code>insufficient copyability</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>默认 Readable 的 proxy 不可复制，复制构造不可用</td>
+<td><code>no matching constructor</code>，约束中 copyability 不满足</td>
+</tr>
+</tbody>
+</table></div>
+<p>四次退出码均为 1。CASE 1/2/3 还伴随 immediate function / constant expression 诊断；先定位上游 static_assert 的根因，不被派生错误带偏。四种 CASE 都伴随上述扩展警告，警告不是本实验预期失败的原因。</p>
+</details>
+</section>
+<section class="chapter">
+<h2 id="练习保存规则">练习保存规则</h2>
+<p>题目在<a href="../README.html#%E5%9B%9B%E7%AB%A0%E8%B7%AF%E7%BA%BF">四章路线</a>。基线示例保持能运行；新尝试按编号另存，例如 <code>a2-triangle.cpp</code>、<code>b2-unique-fail.cpp</code>、<code>b2-fixed.cpp</code>。记录输入、预测、实际结果和解释。构建产物继续放临时目录。</p>
+<p>未执行：其他编译器、严格无扩展 C++20、模块集成、跨动态库 ABI、性能基准、内存/线程 sanitizer。当前通过只能证明所列程序在本机的这些语义观察成立。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

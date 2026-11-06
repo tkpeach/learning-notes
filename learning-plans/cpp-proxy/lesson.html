@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proxy 讲义</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">C++ Proxy · 专题学习</div>
+    <h1>Proxy 讲义</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#m01改变的是接口与实现的绑定方式">M01：改变的是接口与实现的绑定方式</a></li>
+      <li><a href="#m02四个术语与最小用法">M02：四个术语与最小用法</a></li>
+      <li><a href="#m02-补充为什么形式像-crtp机制却不同">M02 补充：为什么形式像 CRTP，机制却不同？</a></li>
+      <li><a href="#m03先分清-p-与-p再谈所有权">M03：先分清 P 与 *P，再谈所有权</a></li>
+      <li><a href="#m04抽象的是表达式不限于成员虚函数">M04：抽象的是表达式，不限于成员虚函数</a></li>
+      <li><a href="#m05选择哪一种多态">M05：选择哪一种多态</a></li>
+      <li><a href="#m06性能怎么学工程怎么验证">M06：性能怎么学，工程怎么验证</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="README.html">学习入口</a> · <a href="examples/README.html">示例</a> · <a href="resources.html">证据与资料</a></p>
+</section>
+<section class="chapter">
+<h2 id="m01改变的是接口与实现的绑定方式">M01：改变的是接口与实现的绑定方式</h2>
+<p>有一组异构对象，都能求面积。你希望运行时决定它们的具体类型，又让调用方只依赖“能求面积”这个接口。</p>
+<p>传统方式是 <code>struct Shape { virtual double area() const = 0; ... };</code>，实现类继承它，调用方拿 <code>Shape*</code> 或智能指针。接口参与了实现类型的定义；对不能修改的第三方类型，通常需要适配器。</p>
+<p>Proxy 允许使用方在类定义之外声明所需表达式，再把满足要求的对象句柄装进同一种包装类型。实现类不需要知道这个接口。它是 C++20 库，以模板生成适配和分派设施；不是新的语法或新的对象模型。</p>
+<p>**关键转变：从“你继承了哪个基类”，转向“这个句柄支持哪些操作表达式”。**这些表达式在接入时做编译期检查，通过后，调用方仍能在运行时处理不同具体类型。无继承的类型擦除早已存在，Proxy 把这套机制做成通用库，并显式纳入指针语义。</p>
+<p>不要误解为动态语言的运行时找方法：一个不支持 <code>area()</code> 的类型通常在构造 Proxy 时就编译失败。也不要误解为运行时多态从此零开销：通用调用仍可能需要函数指针间接跳转。</p>
+</section>
+<section class="chapter">
+<h2 id="m02四个术语与最小用法">M02：四个术语与最小用法</h2>
+<p>本节代码对应 <a href="examples/01-basic.cpp">01-basic.cpp</a>，已保存完整可执行版。</p>
+<pre><code class="language-cpp">PRO_DEF_MEM_DISPATCH(MemArea, area);
+struct Shape : pro::facade_builder
+    ::add_convention&lt;MemArea, double() const noexcept&gt;
+    ::build {};
+
+struct Square {
+  double side;
+  double area() const noexcept { return side * side; }
+};
+
+pro::proxy&lt;Shape&gt; p = pro::make_proxy&lt;Shape, Square&gt;(5.0);
+double result = p-&gt;area();
+</code></pre>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+<th>本例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>dispatch</td>
+<td>把某种表达式编码为可调用的类型</td>
+<td><code>MemArea</code> 表达调用成员 <code>area</code></td>
+</tr>
+<tr>
+<td>overload</td>
+<td>此能力允许的函数类型，包括限定符</td>
+<td><code>double() const noexcept</code></td>
+</tr>
+<tr>
+<td>convention</td>
+<td>dispatch、overload 集合及 direct/indirect 的组合</td>
+<td>默认在被指对象上调用的面积能力</td>
+</tr>
+<tr>
+<td>facade</td>
+<td>一组 conventions、反射与存储/生命周期约束的编译期描述</td>
+<td><code>Shape</code></td>
+</tr>
+<tr>
+<td>proxy</td>
+<td>擦除具体句柄类型后的运行时包装</td>
+<td><code>pro::proxy&lt;Shape&gt;</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>facade_builder</code> 的 <code>::add_...::build</code> 是模板别名链，逐步累积类型信息；没有运行时 builder 对象。虽然定义 facade 使用了继承语法，业务实现 <code>Square</code> 并未继承接口；库内部使用继承组合访问器也不矛盾。</p>
+<p>宏用于生成具名访问器等样板；C++20 模板无法凭任意标识符自动生成方法名。它不是通过字符串反射找方法。一般从成员 dispatch 学起，再看自由函数和运算符。</p>
+<p>对 <code>area_of(const pro::proxy&lt;Shape&gt;&amp;)</code> 而言，各实现的具体类型已经在接入边界被隐藏，因此函数本身无需成为模板。模板工作仍发生在接入和分派适配代码中，并没有消失。</p>
+<p>参考：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/PRO_DEF_MEM_DISPATCH.md">成员 dispatch 规范</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/basic_facade_builder/add_convention.md">convention 规范</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="m02-补充为什么形式像-crtp机制却不同">M02 补充：为什么形式像 CRTP，机制却不同？</h2>
+<p>2026-10-21 学习者提问：整体格式像“奇异模板递归”，与 CRTP 差别在哪里，Proxy 有什么优势？这里的常见名称是“奇异递归模板模式”（Curiously Recurring Template Pattern）。</p>
+<h3 id="先看继承的双方是谁">先看继承的双方是谁</h3>
+<p>CRTP 的典型结构是 <strong>派生类型把自己作为模板参数传给基类</strong>：</p>
+<pre><code class="language-cpp">template&lt;class Derived&gt;
+struct ShapeBase {
+  double area() const {
+    return static_cast&lt;const Derived&amp;&gt;(*this).area_impl();
+  }
+};
+
+struct Circle : ShapeBase&lt;Circle&gt; {
+  double radius;
+  double area_impl() const { return 3.14159 * radius * radius; }
+};
+</code></pre>
+<p><code>ShapeBase&lt;Circle&gt;</code> 知道 Derived 就是 Circle；<code>area()</code> 静态转回该类型调用实现。另一个 <code>Square : ShapeBase&lt;Square&gt;</code> 会继承另一个基类实例。递归指的是类型定义形式，不是运行时递归调用。</p>
+<p>Proxy 示例里，继承发生在 <strong>facade 描述类型</strong> 上：</p>
+<pre><code class="language-cpp">using ShapeSpec = pro::facade_builder
+    ::add_convention&lt;MemArea, double() const noexcept&gt;
+    ::build;
+struct Shape : ShapeSpec {};
+</code></pre>
+<p>这相当于把之前的别名链拆开命名。<code>ShapeSpec</code> 描述所需能力及约束；它没有像 <code>ShapeBase&lt;Circle&gt;</code> 那样接收业务实现类型 Circle。具体对象类不用继承 Shape，也不用改成某个模板基类的派生类。这一段属于编译期类型构造，不能仅凭使用模板和继承就判定是 CRTP。</p>
+<h3 id="真正的区别在消费者是否仍知道具体类型">真正的区别在消费者是否仍知道具体类型</h3>
+<p>CRTP 单独使用时：</p>
+<pre><code class="language-text">ShapeBase&lt;Circle&gt;::area → Circle::area_impl
+ShapeBase&lt;Square&gt;::area → Square::area_impl
+</code></pre>
+<p>函数可以用模板统一书写，但两种实例仍是不同类型；<code>ShapeBase&lt;Circle&gt;*</code> 不是指向任意 ShapeBase 实例的共同指针类型。若要在同一个运行时容器中处理 Circle/Square，还需要 variant、虚接口或类型擦除等额外机制。</p>
+<p>Proxy 在接入处用模板生成适配函数，消费者则通过同一个 <code>proxy&lt;Shape&gt;</code> 类型处理对象：</p>
+<pre><code class="language-text">Circle 或 Square 的句柄
+  → 构造 proxy&lt;Shape&gt;，绑定对应适配代码
+  → 消费者只知道 proxy&lt;Shape&gt;
+  → 调用时经元数据进入对应适配函数
+  → 恢复具体句柄并调用目标 area()
+</code></pre>
+<p>例如 <code>std::vector&lt;pro::proxy&lt;Shape&gt;&gt;</code> 可以同时容纳两个类型的包装，而 <code>double sum(const std::vector&lt;pro::proxy&lt;Shape&gt;&gt;&amp;);</code> 无需把 Circle/Square 列为模板参数。具体类型的适配代码仍在接入处实例化，并没有消除模板工作。</p>
+<h3 id="proxy-的优势与付出的代价">Proxy 的优势与付出的代价</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>CRTP 单独使用</th>
+<th>Proxy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>选择实现</td>
+<td>编译期由具体实例决定</td>
+<td>统一包装类型下可在运行时选择对象</td>
+</tr>
+<tr>
+<td>调用者是否保留具体类型</td>
+<td>保留</td>
+<td>消费者只依赖 facade</td>
+</tr>
+<tr>
+<td>开放的异构容器</td>
+<td>需要额外机制</td>
+<td>可用同一个 proxy 类型承载</td>
+</tr>
+<tr>
+<td>接入第三方类型</td>
+<td>若要求 CRTP 基类，需改类或写适配器；普通模板约束也可非侵入接入</td>
+<td>满足表达式和句柄约束即可，无需继承接口</td>
+</tr>
+<tr>
+<td>拥有、借用策略</td>
+<td>使用普通 C++ 所有权设施，CRTP 本身不统一擦除它们</td>
+<td>可在相同操作接口下擦除不同 P；仍须明确存活契约</td>
+</tr>
+<tr>
+<td>常见调用成本</td>
+<td>静态直调，利于内联</td>
+<td>一般有间接分派；优化器可能消除部分间接性</td>
+</tr>
+</tbody>
+</table></div>
+<p>优势集中在“运行时可替换 + 统一接口 + 非侵入接入”，不是比 CRTP 更快。若调用点已知具体类型且适合模板化，普通 templates/concepts 或 CRTP 往往更直接，也更利于优化。Proxy 对消费者隐藏具体类型和依赖，但接入侧仍承担模板实例化及库维护成本。</p>
+<p>两者还能组合：一个类内部用 CRTP 复用算法，外部通过 Proxy 暴露运行时接口。可以借此分离局部实现复用与跨模块的运行时抽象。</p>
+<p>参考：<a href="https://microsoft.github.io/proxy/faq/#how-does-proxy-compare-with-crtp-in-terms-of-performance-and-lifetime-management">官方 FAQ 的 CRTP 比较</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/facade_creation.h">固定版本 builder 源码</a>。此处不引用微基准倍数推断本机性能；本次补充为机制讲解，未新增执行实验。</p>
+</section>
+<section class="chapter">
+<h2 id="m03先分清-p-与-p再谈所有权">M03：先分清 P 与 *P，再谈所有权</h2>
+<p><code>proxy&lt;F&gt;</code> 存的是一个具体的 <strong>pointer-like 类型 P 的值</strong>。例如 <code>Cell*</code>、<code>unique_ptr&lt;Cell&gt;</code>、<code>shared_ptr&lt;Cell&gt;</code>，以及库工厂生成的内部句柄。正常业务能力一般作用在 <code>*P</code>，而生命周期操作作用在 P。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>构造方式</th>
+<th>存储的 P / 策略</th>
+<th>销毁包装时</th>
+<th>复制包装时（facade 允许复制才有意义）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>p = &amp;cell</code></td>
+<td>裸指针，借用</td>
+<td>不销毁 cell</td>
+<td>复制地址，仍指同一 cell</td>
+</tr>
+<tr>
+<td><code>p = std::make_unique&lt;Cell&gt;(...)</code></td>
+<td>unique_ptr，独占</td>
+<td>unique_ptr 释放 cell</td>
+<td>unique_ptr 不可复制，不能接入要求可复制的 facade</td>
+</tr>
+<tr>
+<td><code>p = std::make_shared&lt;Cell&gt;(...)</code></td>
+<td>shared_ptr，共享</td>
+<td>减少引用计数</td>
+<td>复制 shared_ptr，共享同一 cell</td>
+</tr>
+<tr>
+<td><code>make_proxy&lt;F, Cell&gt;(...)</code></td>
+<td>库选择的拥有型句柄</td>
+<td>销毁拥有值</td>
+<td>此工厂的值复制策略可产生独立 cell，受类型及约束限制</td>
+</tr>
+<tr>
+<td><code>proxy_view&lt;F&gt; view = &amp;cell</code></td>
+<td>明确的非拥有观察接口</td>
+<td>不延长 cell 生命周期</td>
+<td>复制观察关系</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>复制的是 P；深浅复制由 P 的实现决定。</strong> <code>support_copy&lt;nontrivial&gt;</code> 是允许并要求句柄可复制，不是“请给所有对象深拷贝”的开关。默认 builder 不启用复制；<code>shared_ptr</code> 本来能复制也不会让默认 facade 的 proxy 自动可复制。</p>
+<p><a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/proxy/README.md"><code>proxy</code> 规范</a>保证 P 自身存于包装足迹内，不为存放 P 另外分配；这不等于 P 所指对象不分配。比如 <code>make_unique</code> 已经在堆上构造对象。</p>
+<p><a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/make_proxy.md"><code>make_proxy</code></a>先在编译期检查内联句柄能否满足全部约束，适合才内联；否则选择分配型句柄。大小不是唯一条件，还包括对齐、复制、relocation 和销毁要求。<code>make_proxy_inplace</code> 可用于要求库的存储不另行分配的场合，但 T 的构造函数仍可能自己分配，例如构造包含动态容器的对象。</p>
+<p>生命周期边界有三点要单独记住：</p>
+<ul>
+<li>裸指针及 view 都不负责延长被观察对象的生命周期。不要从函数返回观察局部对象的包装，也不能观察已被 <code>reset</code> 销毁的拥有对象。</li>
+<li><code>has_value()</code> 表示包装里存在 P，不保证 P 指向有效对象。空包装与“装着一个空 <code>Cell*</code> 的包装”不同，后者不能解引用。示例 02 会验证这个区别。</li>
+<li>包装的 <code>const</code> 不自动赋予裸指针目标深层 const；约束中的 const 首先影响传入 dispatch 的操作数，而 <code>const shared_ptr&lt;T&gt;</code> 解引用仍可得到 <code>T&amp;</code>。需要只读 API 就只暴露只读能力；需要禁止修改目标时还要核查 <code>const T*</code> 等底层类型。</li>
+</ul>
+<p>参考：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/basic_facade_builder/support_copy.md">复制约束</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/proxy_view.md">view 规范</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/proxy/operator_bool.md">状态查询</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="m04抽象的是表达式不限于成员虚函数">M04：抽象的是表达式，不限于成员虚函数</h2>
+<p><a href="examples/03-expressions.cpp">03-expressions.cpp</a>使用一个第三方类型 <code>vendor::Reading</code>。自由函数 <code>describe(const Reading&amp;)</code> 与它位于同一命名空间，通过 ADL（实参相关查找）找到。<code>PRO_DEF_FREE_AS_MEM_DISPATCH</code> 可以把自由函数表达式呈现为 <code>p-&gt;describe()</code>，并没有给 Reading 真的添加成员。</p>
+<p>默认 <code>add_convention</code> 即 indirect：dispatch 得到 <code>*P</code>。<code>add_direct_convention</code> 则让 dispatch 得到 P 本身。例如同一个包装里：</p>
+<pre><code class="language-cpp">p-&gt;describe();  // 对 Reading 调用 describe(*P)
+p.use_count(); // 对 shared_ptr 调用 P.use_count()
+</code></pre>
+<p>因此支持第二种能力的 facade 会排除没有 <code>use_count()</code> 的句柄；即便被指对象完全相同，换一种所有权句柄也可能不再满足接口。这是理解 <code>proxiable&lt;P,F&gt;</code> 为什么检查 P 的关键。</p>
+<p>还可以使用 <code>operator_dispatch</code> 表达调用、下标或流输出等操作，以 <code>add_facade</code> 合并能力，以 skills 增加视图、弱观察、RTTI 或格式化等功能。这些按需求增加；能力越多不意味着设计越好。</p>
+<p>4.1.0 的自定义访问器使用 ADL 找到 <code>invoke&lt;Dispatch, Signature&gt;(...)</code>；不是命名空间函数 <code>pro::invoke</code>。对 indirect 能力传 <code>*p</code>，对 direct 能力传 <code>p</code>。普通代码优先用具名访问器，示例 03 只为展示原理额外调用一次 direct <code>invoke</code>。</p>
+<p>参考：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/PRO_DEF_FREE_AS_MEM_DISPATCH.md">自由函数转成员访问器</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/proxy/friend_invoke.md">direct invoke</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/docs/spec/proxy_indirect_accessor/friend_invoke.md">indirect invoke</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="m05选择哪一种多态">M05：选择哪一种多态</h2>
+<p>下面是工程判断框架，不是性能排名。</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>具体类型集合</th>
+<th>运行时异构容器</th>
+<th>实现类型接入</th>
+<th>主要代价/适用点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模板 / concepts / CRTP</td>
+<td>每次实例化已知类型</td>
+<td>单靠它们不能直接统一不同具体类型</td>
+<td>结构满足约束或使用 CRTP</td>
+<td>利于内联；调用方可能模板化，代码实例多</td>
+</tr>
+<tr>
+<td>virtual + 智能指针</td>
+<td>可开放扩展</td>
+<td>容易</td>
+<td>继承或适配器</td>
+<td>成熟工具链；接口绑定类层次，通常间接调用</td>
+</tr>
+<tr>
+<td>variant + visit</td>
+<td>封闭备选集合</td>
+<td>容易</td>
+<td>列入备选类型</td>
+<td>无需共同基类；加类型会影响 variant 与访问逻辑，大小受最大备选影响</td>
+</tr>
+<tr>
+<td>function / move_only_function</td>
+<td>按某个调用签名开放</td>
+<td>同签名可统一</td>
+<td>可调用对象</td>
+<td>单调用抽象通常更直接；不适合任意多能力对象接口</td>
+</tr>
+<tr>
+<td>any</td>
+<td>开放</td>
+<td>可以存异构值</td>
+<td>可存放类型满足要求</td>
+<td>擦除存储类型，但本身不提供 area 等领域操作</td>
+</tr>
+<tr>
+<td>Proxy</td>
+<td>对外一个 facade，具体 P 可开放扩展</td>
+<td>容易</td>
+<td>满足表达式与存储/生命周期约束</td>
+<td>非侵入式、能组合表达式；引入模板设施和库依赖，仍需管理借用与分派成本</td>
+</tr>
+</tbody>
+</table></div>
+<p>适合试用的场景：给现有或第三方类型定义统一运行时接口；接口依赖需要收敛到非模板函数；同一操作面需要多种拥有策略；原来手写了多个重复的类型擦除 wrapper。</p>
+<p>优点主要是解耦和可组合性：实现类型无需嵌入业务接口，使用方能按需要组合能力；生命周期策略可由 P 表达；小值有机会内联，调用元数据有优化空间。</p>
+<p>代价与限制需要结合场景看：</p>
+<ul>
+<li>学习和诊断成本：模板、限定符、ADL 和宏访问器需要理解；接入失败可能涉及表达式、noexcept、布局或 relocation 的不同约束。</li>
+<li>构建与体积：模板实例、分派适配函数和元数据可能增加编译时间与二进制大小。对外函数不模板化并不代表整个程序的实例化成本为零。</li>
+<li>所有权可读性：相同 <code>proxy&lt;F&gt;</code> 可能拥有也可能借用。公共 API 应明确“返回的对象是否独立存活”；参数若只观察可考虑显式 <code>proxy_view</code>。</li>
+<li>安全与线程：不会替你做借用检查，也不保证线程安全；shared_ptr 管的是共享生命周期，目标并发访问仍需自己的同步。</li>
+<li>ABI：实现类无需改变布局不等于任意跨编译器 ABI 稳定。facade 约束、库版本、编译器、标准库、异常/RTTI 设置都要统一评估；不把它自动当作永久插件 ABI。</li>
+<li>维护与迁移：需要接受当前 ngcpp 的维护条件，固定依赖并能回退；已有稳定继承层次没有必要为了“更新写法”全量重构。</li>
+</ul>
+</section>
+<section class="chapter">
+<h2 id="m06性能怎么学工程怎么验证">M06：性能怎么学，工程怎么验证</h2>
+<p><a href="https://devblogs.microsoft.com/cppblog/analyzing-the-performance-of-the-proxy-library/">官方 2024 基准</a>报告在其测试中相对 virtual 和其他包装的优势。它展示了值得研究的机制：内联对象、分派元数据位置、不同生命周期成本。但不能推出“所有负载都更快”；业务方法耗时、缓存、分支预测、编译优化都会改变结果。本专题没有跑性能基准。</p>
+<p>公平比较至少分开测两类问题：</p>
+<ol>
+<li><strong>分派本身</strong>：让两边都借用同样布局和访问顺序的对象，尽量统一分配与业务负载；阻止死代码消除，记录编译器、优化、LTO、类型分布和样本波动。</li>
+<li><strong>端到端拥有型方案</strong>：按实际工厂构造、复制、移动、销毁和遍历。此时内联与堆分配差异本来就是设计效果，但不能把全部收益说成一次间接调用更快。</li>
+</ol>
+<p>同时记录编译时间、二进制大小、每包装字节数和分配次数。<code>sizeof(proxy&lt;F&gt;)</code> 是包装尺寸，不是包含堆上对象的总占用。只看单条汇编或一次微基准都不够。</p>
+<p>迁移从一个 API 边界开始，以已知正常版本的完整行为为基线：构造 → 调用 → 复制/移动 → 销毁 → 错误传播。逐项核对别名共享、异常、空状态和借用存活时间，再决定是否扩大范围。新增 fallback 不能代替或绕过既有主路径。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

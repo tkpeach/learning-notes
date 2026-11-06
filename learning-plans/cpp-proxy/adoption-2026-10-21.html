@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proxy 的业界采用与普及障碍</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">C++ Proxy · 专题学习</div>
+    <h1>Proxy 的业界采用与普及障碍</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#结论">结论</a></li>
+      <li><a href="#采用证据分级">采用证据分级</a></li>
+      <li><a href="#如果尚未广泛采用可能为什么">如果尚未广泛采用，可能为什么？</a></li>
+      <li><a href="#对学习投入的建议">对学习投入的建议</a></li>
+      <li><a href="#检索方法与限制">检索方法与限制</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="README.html">学习入口</a> · <a href="resources.html">资料索引</a></p>
+<p>核查日：2026-10-21，Asia/Shanghai。范围：微软/维护者公告、GitHub 公开项目的 issue/PR 及部分源码、包管理器反向依赖、版本迁移和构建反馈。没有私有部署数据，也没有可支持市场占有率估算的全面样本。</p>
+</section>
+<section class="chapter">
+<h2 id="结论">结论</h2>
+<p>**有生产使用声明，也有微软之外的真实项目接入；公开生态证据仍不足以称为广泛采用的通用基础设施。**更适合将其定位为已有落地的专门多态工具。这里的判断针对公开可见性，不能外推成“所有私有工程用得少”。</p>
+</section>
+<section class="chapter">
+<h2 id="采用证据分级">采用证据分级</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>对象</th>
+<th>查到的事实</th>
+<th>可以证明什么 / 不能证明什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><a href="https://devblogs.microsoft.com/cppblog/announcing-the-proxy-3-library-for-dynamic-polymorphism/">微软 2024 公告</a>声明自 2022 年使用</td>
+<td>发布者明确的生产使用依据；未披露模块清单、使用比例和内部最新版本</td>
+</tr>
+<tr>
+<td>FISCO-BCOS</td>
+<td><a href="https://github.com/FISCO-BCOS/FISCO-BCOS/pull/5247">PR #5247</a>于 2026-06-11 合并，将 Entry 缓冲区从 variant 方案改为 Proxy；<a href="https://github.com/FISCO-BCOS/FISCO-BCOS/pull/5257">PR #5257</a>于 06-16 合并，将 AnyEngineService / AnyMemPool 的手写虚函数转发层改为 Proxy</td>
+<td>微软之外、业务项目内的真实接入，非教程；目标均为 <strong>release-3.18.0 分支</strong>，不能自动称为 master 或已部署到用户生产环境</td>
+</tr>
+<tr>
+<td>FISCO 后续维护</td>
+<td><a href="https://github.com/FISCO-BCOS/FISCO-BCOS/pull/5339">PR #5339</a>于 2026-07-22 合并到同一分支，继续简化 AnyMemPool</td>
+<td>采用后有持续维护；其重载命名调整是具体接入摩擦，不证明所有 Proxy 重载都不支持</td>
+</tr>
+<tr>
+<td>execution-ucx</td>
+<td><a href="https://github.com/MoFHeka/execution-ucx/pull/15">PR #15</a>于 2026-04-21 合并，将 Proxy 依赖迁往 ngcpp</td>
+<td>有实际下游依赖维护；未进一步核查业务规模与生产部署，不用作大规模采用的证据</td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td><a href="https://github.com/ClickHouse/ClickHouse/issues/60895">issue #60895</a>提出以 Proxy 替换 IColumn；本次 API 核查仍 Open、未返回评论，正文提出二进制大小可能膨胀的担忧</td>
+<td>仅是评估提议，不是已采用，也不是维护者正式拒绝；未提供实际体积测量</td>
+</tr>
+<tr>
+<td>包与工具</td>
+<td><a href="https://vcpkg.io/en/package/proxy.html">vcpkg</a>、<a href="https://conan.io/center/recipes/proxy">Conan</a>、<a href="https://github.com/compiler-explorer/infra/pull/2035">Compiler Explorer 接入 PR</a>、<a href="https://github.com/mesonbuild/wrapdb/pull/2537">Meson wrap PR</a></td>
+<td>分发与试验条件已具备；不能算四个业务采用者</td>
+</tr>
+<tr>
+<td>比较实验</td>
+<td><a href="https://github.com/Kim-J-Smith/Embedded-Function/pull/137">Embedded-Function PR #137</a>把 Proxy 列为 benchmark 对照</td>
+<td>只按比较实验线索处理，本次未进一步验证合并状态；不计作产品采用</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="fisco-源码核对">FISCO 源码核对</h3>
+<p>除读取 PR 描述，还在 #5257 的合并提交 <code>3137906dae129d688f5d3dba44173ae8809bc142</code> 核对了：</p>
+<ul>
+<li><a href="https://github.com/FISCO-BCOS/FISCO-BCOS/blob/3137906dae129d688f5d3dba44173ae8809bc142/vcpkg.json">vcpkg.json</a>：列出 proxy 依赖。</li>
+<li><a href="https://github.com/FISCO-BCOS/FISCO-BCOS/blob/3137906dae129d688f5d3dba44173ae8809bc142/bcos-framework/bcos-framework/engine/AnyEngineService.h">AnyEngineService.h</a>：定义 facade、保存 proxy 并用工厂构造。</li>
+<li><a href="https://github.com/FISCO-BCOS/FISCO-BCOS/blob/3137906dae129d688f5d3dba44173ae8809bc142/bcos-framework/bcos-framework/mempool/AnyMemPool.h">AnyMemPool.h</a>：有实际包装与调用，部分操作使用显式分派。</li>
+</ul>
+<p>目标分支通过 GitHub REST PR 接口确认。另查默认分支 master，提交 <code>58920ae185a3fdeba544d828907ab3e208a586a8</code>：上述两个文件路径不存在，检查的根 vcpkg.json / Entry.h 没有 Proxy 标记。这个抽查不是整个 master 的无依赖证明，但足以要求保留“release 分支接入”的限定。</p>
+<p>PR 文档中的“零开销”“proxy 需要 C++23”等措辞不原样采信：Proxy 官方定位为 C++20，具体编译器可能使用扩展；性能仍需等价工作负载的测量。</p>
+</section>
+<section class="chapter">
+<h2 id="如果尚未广泛采用可能为什么">如果尚未广泛采用，可能为什么？</h2>
+<p>没有找到覆盖未采用团队的调查，所以下表是<strong>工程机制分析，结合真实反馈，不是已证实的全行业因果排序</strong>。</p>
+<h3 id="1-它解决的需求有边界现有方案经常已经够用">1. 它解决的需求有边界，现有方案经常已经够用</h3>
+<p>Proxy 优势集中于：需要运行时开放类型集合，同时不想要求具体类型继承接口，或者希望统一多种表达式及句柄策略。若类型在编译期已知，模板即可；类型集合封闭时可用 variant；稳定继承层次可以继续 virtual；单个可调用操作已有 function 系列。</p>
+<p>因此采用要回答“当前痛点值不值得引入一套通用设施”。FISCO #5257 提供的具体动机是减少重复的手写类型擦除转发代码。这是清晰的收益来源，但不是所有工程都有同样的重复层。</p>
+<h3 id="2-接入成本包括团队理解和开发工具体验">2. 接入成本包括团队理解和开发工具体验</h3>
+<p>facade、dispatch、限定符、存储和复制约束都需要维护者理解。非侵入式接口也失去了一部分传统继承带来的工具提示：用户在 <a href="https://github.com/microsoft/proxy/issues/225">issue #225</a>明确询问如何检查实现满足接口，并提到 IDE 自动补全实现方法的困难。该反馈不是当前所有 IDE 都不可用的证明，但揭示了真实工作流成本。</p>
+<p>FISCO #5339 因其 facade 中同名重载访问器的歧义，将两个 remove 操作改为不同名称后继续简化包装。只据此说“该项目的这次接入需要改接口”，不归纳成库不能处理函数重载。</p>
+<h3 id="3-模板的编译与体积成本需要计入收益">3. 模板的编译与体积成本需要计入收益</h3>
+<p>ClickHouse 提议者担忧二进制大小，但未测量。更扎实的构建证据是 <a href="https://github.com/ngcpp/proxy/pull/32">ngcpp PR #32</a>：对模板实例化设施做优化，尤其改善多 convention 的编译基准；已合并并包含于后续发布。因此“曾有这项成本并持续优化”有据可查，“目前仍有同等严重问题”不能据此断言。</p>
+<h3 id="4-工具链和版本迁移会抬高引入门槛">4. 工具链和版本迁移会抬高引入门槛</h3>
+<p>官方要求 C++20 与相应编译器版本，仍使用旧标准/工具链的项目无法直接采用。Proxy 3 → 4 存在 API 变化，<a href="https://github.com/microsoft/proxy/issues/300">issue #300</a>记录了多库依赖不同主版本的冲突担忧。项目后来通过版本化命名空间及宏等设施支持共存，应同时看到问题和解决方案，不能把历史问题列成永久缺陷。</p>
+<p>本专题 2026-10-20 实测 Apple Clang 的 C++20 扩展警告；FISCO #5247 也记录过扩展警告的编译配置调整。这是需要试编译和纳入构建政策的接入细节，不是“库只能用 C++23”。</p>
+<h3 id="5-性能优势未必构成迁移动机">5. 性能优势未必构成迁移动机</h3>
+<p><a href="https://devblogs.microsoft.com/cppblog/analyzing-the-performance-of-the-proxy-library/">官方性能文章</a>是特定编译器、对象大小和负载下的微基准。内联存储、分配策略和元数据位置都可能影响结果；业务方法较重时，分派差异可能不重要。已有正确、稳定的 virtual 路径若不是瓶颈，切换需要额外的维护理由。</p>
+<h3 id="6-所有权和长期依赖责任仍由项目承担">6. 所有权和长期依赖责任仍由项目承担</h3>
+<p>Proxy 可以表达拥有和借用，但不消除悬垂、共享可变状态或同步问题。相同 proxy 类型可以装不同所有权策略，API 契约仍需明确。微软归档、转由 ngcpp 维护是事实；它可能让一些团队重新评估依赖治理，这是推断，不能宣称微软已停止内部使用或项目没人维护。</p>
+</section>
+<section class="chapter">
+<h2 id="对学习投入的建议">对学习投入的建议</h2>
+<p>先掌握其思想与一个典型接口即可判断价值：理解“编译期检查 + 类型擦除 + 句柄生命周期”，自己写一个 facade，比较现有 virtual 或手写 wrapper 的复杂度。只有遇到真实接入需求，再深入全部 skills 与底层优化；无需因为它曾由微软开发就优先全量迁移。</p>
+</section>
+<section class="chapter">
+<h2 id="检索方法与限制">检索方法与限制</h2>
+<ul>
+<li>普通网页搜索使用库路径及精确 API 名称，网络代理同名噪声很大。</li>
+<li>补充 GitHub REST issue/PR 搜索，查询 <code>PRO_DEF_MEM_DISPATCH</code>、<code>msft_proxy4</code>、<code>ngcpp/proxy</code> 以及 <code>microsoft/proxy + polymorphism</code>，排除库自身两个仓库。逐项区分包管理、实验、提议和实际接入。</li>
+<li>对关键 PR 读取 <code>merged_at</code>、<code>base.ref</code>、<code>merge_commit_sha</code>，避免将 closed 误作 merged，或将 release 分支误作默认主干。</li>
+<li>GitHub dependents 网页本次无法获取；没有完整的跨 GitHub 代码搜索结果。issue 搜索会漏掉没有讨论过依赖的项目，不能据其命中数计算采用率。</li>
+<li>vcpkg 的 Used By 当时仍显示无其他包。这只覆盖包目录能识别的反向依赖；FISCO 的 manifest 依赖就是为什么不能把这个数字当成全世界使用者数量。</li>
+<li>未核查 FISCO 对应版本的正式发行/链上部署，未测量其体积或性能；未发现真实“因问题放弃 Proxy”的充分案例集合，故不虚构未采用团队的理由。</li>
+</ul>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

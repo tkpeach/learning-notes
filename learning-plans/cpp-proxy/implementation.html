@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>实现原理与源码阅读</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">跳到正文</a>
+  <header>
+    <p><a href="../../README.md">仓库首页</a> · <a href="README.html">专题入口</a></p>
+    <div class="eyebrow">C++ Proxy · 专题学习</div>
+    <h1>实现原理与源码阅读</h1>
+  </header>
+  <nav aria-label="本页目录">
+    <p>本页导航</p>
+    <ul>
+      <li><a href="#1-先手写一个最小类型擦除模型">1. 先手写一个最小类型擦除模型</a></li>
+      <li><a href="#2-官方库擦除的是-p不只是-t">2. 官方库擦除的是 P，不只是 T*</a></li>
+      <li><a href="#3-构造主路径make_proxy-到-initialize">3. 构造主路径：make_proxy 到 initialize</a></li>
+      <li><a href="#4-调用主路径p-area">4. 调用主路径：p-&gt;area()</a></li>
+      <li><a href="#5-生命周期也被类型擦除">5. 生命周期也被类型擦除</a></li>
+      <li><a href="#6-与虚表的相似性和差别">6. 与虚表的相似性和差别</a></li>
+      <li><a href="#7-建议的源码阅读顺序">7. 建议的源码阅读顺序</a></li>
+    </ul>
+  </nav>
+  <main id="content">
+<section class="chapter">
+<p><a href="README.html">学习入口</a> · <a href="lesson.html">讲义</a></p>
+<p>固定源码为 <a href="https://github.com/ngcpp/proxy/tree/1c7ca609aba6d73df06183c14db9d2d210399af3">ngcpp/proxy 4.1.0</a>，不是微软旧 main。以下符号和行号已按该提交核查；后续版本需重新定位。</p>
+</section>
+<section class="chapter">
+<h2 id="1-先手写一个最小类型擦除模型">1. 先手写一个最小类型擦除模型</h2>
+<p>完整程序是 <a href="examples/04-erasure-model.cpp">04-erasure-model.cpp</a>。它只借用对象、只支持 <code>const area()</code>；核心可以理解为：</p>
+<pre><code class="language-cpp">const void* object;
+double (*call)(const void*) noexcept;
+</code></pre>
+<p>模板构造函数看到具体 <code>T</code>，生成一个适配函数，其内部把 <code>const void*</code> 转回 <code>const T*</code> 再调用 <code>area()</code>。包装存储对象地址和此适配函数的地址。之后消费者只看到固定的 <code>AreaView</code> 类型。</p>
+<figure class="diagram-scroll" data-presentation="true">
+  <svg class="flow-diagram" viewBox="0 0 780 420" role="img" aria-labelledby="erasure-title erasure-description">
+    <title id="erasure-title">最小类型擦除模型的编译期与运行期链路</title>
+    <desc id="erasure-description">编译期已知 T，生成专属适配函数，保存 call 地址。运行期具体对象的地址擦除为 object；object 与 call 组成 AreaView。area 间接调用适配函数，恢复 T 并调用 T::area。</desc>
+    <defs><marker id="erasure-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,0 8,4 0,8"/></marker></defs>
+    <g marker-end="url(#erasure-arrow)">
+      <path d="M190 50 H240"/>
+      <path d="M440 50 H490"/>
+      <path d="M190 150 H240"/>
+      <path d="M440 150 H490"/>
+      <path d="M610 80 V120"/>
+      <path d="M610 180 V220"/>
+      <path d="M610 280 V320"/>
+    </g>
+    <rect x="10" y="20" width="180" height="60" rx="8"/>
+    <text x="100" y="56" text-anchor="middle">编译期：T 已知</text>
+    <rect x="240" y="20" width="200" height="60" rx="8"/>
+    <text x="340" y="56" text-anchor="middle">生成 T 专属适配函数</text>
+    <rect x="490" y="20" width="240" height="60" rx="8"/>
+    <text x="610" y="56" text-anchor="middle">call：适配函数地址</text>
+    <rect x="10" y="120" width="180" height="60" rx="8"/>
+    <text x="100" y="156" text-anchor="middle">运行期：具体对象</text>
+    <rect x="240" y="120" width="200" height="60" rx="8"/>
+    <text x="340" y="156" text-anchor="middle">object：擦除后的地址</text>
+    <rect x="490" y="120" width="240" height="60" rx="8"/>
+    <text x="610" y="156" text-anchor="middle">AreaView</text>
+    <rect x="490" y="220" width="240" height="60" rx="8"/>
+    <text x="610" y="256" text-anchor="middle">area 调用：间接跳转</text>
+    <rect x="350" y="320" width="380" height="60" rx="8"/>
+    <text x="540" y="356" text-anchor="middle">适配函数恢复 T 并调用 T::area</text>
+  </svg>
+  <figcaption>编译期绑定地址与适配代码，运行期通过固定接口间接调用。</figcaption>
+</figure>
+<details class="diagram-source">
+  <summary data-presentation="true">查看图示源码</summary>
+<pre><code class="language-mermaid">flowchart LR
+    T[&quot;编译期：T 已知&quot;] --&gt; A[&quot;生成 T 专属适配函数&quot;]
+    O[&quot;运行期：具体对象&quot;] --&gt; P[&quot;object：擦除后的地址&quot;]
+    A --&gt; F[&quot;call：适配函数地址&quot;]
+    P --&gt; W[&quot;AreaView&quot;]
+    F --&gt; W
+    W --&gt; I[&quot;area 调用：间接跳转&quot;]
+    I --&gt; R[&quot;适配函数恢复 T 并调用 T::area&quot;]
+</code></pre>
+</details>
+<p>这里没有运行时查类型名字，也无需调用 <code>dynamic_cast</code>。类型安全依赖构造时绑定“地址与正确适配函数”的不变量。模板负责生成不同 T 的适配代码，函数指针负责在运行时选择它。</p>
+<p>模型可以帮助理解所有类型擦除，但不是 Proxy 的布局复刻：它没有拥有型 P、通用 conventions、多重 overload、生命周期分派、元数据组合或布局约束。删掉临时对象构造只能阻止一类悬垂，无法证明所有借用都有效。</p>
+</section>
+<section class="chapter">
+<h2 id="2-官方库擦除的是-p不只是-t">2. 官方库擦除的是 P，不只是 T*</h2>
+<p>Proxy 要处理 <code>T*</code>、<code>unique_ptr&lt;T&gt;</code>、<code>shared_ptr&lt;T&gt;</code>、内联拥有型句柄等，因此存储区容纳 P，自定义分派适配函数知道如何恢复 P。普通操作再对它解引用得到目标。</p>
+<p>概念布局（不是固定 ABI）：</p>
+<pre><code class="language-text">proxy&lt;F&gt;
+├── meta_：能力/生命周期的分派元数据，或到元数据的指针
+└── ptr_：对齐的存储区，在其中构造具体 P
+                 ├── P = T* / unique_ptr&lt;T&gt; / shared_ptr&lt;T&gt; → 外部对象
+                 └── P = inplace_ptr&lt;T&gt;                  → 内部包含 T
+</code></pre>
+<p><a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L922"><code>core.h</code> 的 <code>proxy</code> 类</a>最终保存 <code>meta_</code> 与 <code>ptr_</code>（1233–1234 行）。默认 builder 的 P 存储预算为两倍指针大小，<strong>整个 proxy 大小不等于这个预算</strong>；还有元数据与对齐。</p>
+</section>
+<section class="chapter">
+<h2 id="3-构造主路径make_proxy-到-initialize">3. 构造主路径：make_proxy 到 initialize</h2>
+<p>以下沿示例 <code>make_proxy&lt;Shape, Square&gt;(5.0)</code>，区分类型选择与对象构造。</p>
+<ol>
+<li><code>facade_builder::build</code> 在编译期形成 facade 描述。<code>add_convention</code> 等步骤操作类型集合，不创建动态接口对象。</li>
+<li><a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/proxy_creation.h#L292"><code>proxy_creation.h</code> 的 <code>make_proxy_impl</code></a>以 <code>if constexpr (proxiable&lt;inplace_ptr&lt;T&gt;, F&gt;)</code> 选择存储策略。可接入则构造内联句柄；否则进入 <code>allocate_proxy_impl</code>，按分配型句柄的约束进一步选择实现。</li>
+<li><code>proxy</code> 构造函数调用 <code>initialize&lt;P&gt;</code>，在 <code>ptr_</code> 上 <code>std::construct_at</code> 构造 P，并设置对应 P 的元数据。步骤的代码由模板生成，真正的对象构造发生在运行时。</li>
+<li>若 P 不满足布局、生命周期或 convention，编译期诊断在接入处发生；不是运行时试错后转去任意替代接口。</li>
+</ol>
+<p>原始 P 是 <code>shared_ptr&lt;T&gt;</code> 时，直接把它传入 <code>proxy</code>，不经过 <code>make_proxy</code> 的内联选择。<strong>工厂构造和已有指针接入是不同入口，不能把所有构造都解释成“小对象优化”。</strong></p>
+<p>源码线索：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/facade_creation.h#L175">facade_creation.h 的 builder 默认值</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L1201"><code>initialize&lt;P&gt;</code></a>。</p>
+</section>
+<section class="chapter">
+<h2 id="4-调用主路径p-area">4. 调用主路径：p-&gt;area()</h2>
+<p>以默认 indirect convention 为例：</p>
+<pre><code class="language-text">p-&gt;area()
+  → proxy::operator-&gt; 返回间接访问器
+  → 宏生成的 accessor::area
+  → ADL invoke&lt;MemArea, double() const noexcept&gt;(accessor)
+  → detail::invoke_impl 取得相应 conv_meta 的 invoke 函数指针
+  → 进入为 P 生成的适配函数
+  → reinterpret_invoke&lt;P, MemArea, double&gt;
+  → get_operand 恢复 P，对 indirect convention 计算 *P
+  → MemArea 的表达式分派：目标.area()
+</code></pre>
+<p><code>operator-&gt;()</code> 暴露的是访问器，而不是未知具体类型的 <code>T*</code>。<code>*p</code> 也不是把被擦除类型恢复给业务调用者；它是用于间接能力的访问入口。</p>
+<p>编译期已知的内容：F、P、dispatch、overload、访问器形状及具体适配函数体。运行时保存的内容：某个 P 的实例和选择其分派适配函数所需的元数据。调用方不了解 P，适配函数的实例化代码了解 P。</p>
+<p>若是 direct convention，<code>get_operand</code> 返回 P，省去对 P 的解引用；后续执行的是句柄表达式。4.1 中 <code>reinterpret_invoke</code> 还暴露为优化接口；它要求调用方正确知道存储的具体 P，不是任意强转后仍有动态类型检查的安全入口。</p>
+<p>查阅：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/proxy_macros.h#L84">宏访问器生成</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L351"><code>conv_meta</code> 为 P 生成函数地址</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L799"><code>invoke_impl</code>、<code>get_operand</code> 与 <code>reinterpret_invoke</code></a>。</p>
+</section>
+<section class="chapter">
+<h2 id="5-生命周期也被类型擦除">5. 生命周期也被类型擦除</h2>
+<p>调用者不知道 P，销毁时如何正确释放？答案仍是保存与 P 匹配的分派代码。<code>facade_traits::meta</code> 把调用元数据和所需的 copy/relocate/destroy 元数据组合起来。</p>
+<ul>
+<li>销毁 P 为裸指针时，不销毁目标对象；P 为 unique_ptr 时，由其析构释放目标。</li>
+<li>复制包装时调用 P 的复制设施；于是复制裸指针、shared_ptr 和库自己的值拥有型句柄产生不同语义。</li>
+<li>relocation 是库定义的约束与优化维度。符合库 trait 的类型可通过字节迁移转移所有权并清除原存储状态，其他路径可能执行 move/destroy；不能把这种性质理解为“所有 C++ 类型都能 memcpy 后各析构一次”。</li>
+</ul>
+<p>默认 facade 的复制级别是 none、relocation 是 trivial、析构是 nothrow。库对部分智能指针提供自己的 bitwise relocation trait 支持；这里的“trivial”不应直接等同于 <code>std::is_trivially_move_constructible</code>。自定义 P 若接入失败，需要逐项核查，不只看目标对象有没有 area 方法。</p>
+<p>查阅：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L489"><code>copy_dispatch</code> / <code>relocate_dispatch</code> / <code>destroy_dispatch</code></a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L686"><code>facade_traits</code> 元数据组合</a>、<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/proxy_creation.h#L322">智能指针 relocation trait</a>。</p>
+</section>
+<section class="chapter">
+<h2 id="6-与虚表的相似性和差别">6. 与虚表的相似性和差别</h2>
+<p>两者都可以依靠函数地址做运行时间接分派。常见 virtual ABI 在目标对象中放 vptr，调用方通过对象找到虚表槽；Proxy 将适配元数据放在包装侧，实现对象不需要因此增加虚函数或继承关系。</p>
+<p>也不能简单说“Proxy 永远是一个 vtable 指针”：4.1 的 <code>meta_ptr_traits</code> 会根据元数据大小、对齐和其他性质，选择把小元数据嵌入包装，或使用到静态元数据的指针。具体布局随 facade 和实现变化。</p>
+<p>这为缓存行为、内联对象和间接加载次数带来优化机会，不是所有场景必胜的证明。编译器也可能对 virtual 去虚化，或对 Proxy 适配路径做内联折叠；应看实际构造/调用环境。</p>
+<p>查阅：<a href="https://github.com/ngcpp/proxy/blob/4.1.0/include/proxy/v4/detail/core.h#L733"><code>meta_ptr_indirect_impl</code> 与 <code>meta_ptr_direct_impl</code></a>。</p>
+</section>
+<section class="chapter">
+<h2 id="7-建议的源码阅读顺序">7. 建议的源码阅读顺序</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>文件/符号</th>
+<th>需要回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>detail/facade_creation.h</code>：<code>basic_facade_builder</code>、<code>build</code></td>
+<td>一个 facade 记录什么？默认约束是什么？</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>detail/proxy_creation.h</code>：<code>make_proxy_impl</code>、<code>allocate_proxy_impl</code></td>
+<td>内联选择检查的是 T 还是包装 P？</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>detail/core.h</code>：<code>proxy</code>、<code>initialize</code></td>
+<td>P 在哪里构造，元数据如何绑定？</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>proxy_macros.h</code>：<code>PRO4D_DEF_MEM_ACCESSOR</code></td>
+<td><code>area</code> 这个名字如何到达 invoke？</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>detail/core.h</code>：<code>conv_meta</code>、<code>invoke_impl</code>、<code>get_operand</code></td>
+<td>哪一步读函数指针，哪一步恢复 P？</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>detail/core.h</code>：<code>facade_traits</code>、生命周期 dispatch、<code>meta_ptr_traits</code></td>
+<td>复制/销毁和元数据优化如何组合？</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>detail/skills.h</code></td>
+<td>view/weak 等能力如何扩展基础设施？先按需求读</td>
+</tr>
+</tbody>
+</table></div>
+<p>本地搜索（先按<a href="examples/README.html">示例说明</a>取得源码）：</p>
+<pre><code class="language-bash">rg -n 'make_proxy_impl|allocate_proxy_impl' /private/tmp/learning-proxy-4.1.0/include/proxy/v4/detail/proxy_creation.h
+rg -n 'initialize|conv_meta|invoke_impl|get_operand|meta_ptr_traits|copy_dispatch|destroy_dispatch' /private/tmp/learning-proxy-4.1.0/include/proxy/v4/detail/core.h
+rg -n 'PRO4D_DEF_MEM_ACCESSOR' /private/tmp/learning-proxy-4.1.0/include/proxy/v4/proxy_macros.h
+</code></pre>
+<p>验收不要求记住模板层级：能从一个具体调用解释“编译期生成什么、运行时存什么、调用时读什么、最终谁负责销毁”即可。</p>
+</section>
+  </main>
+  <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>
