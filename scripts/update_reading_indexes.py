@@ -94,7 +94,7 @@ def main():
 
     target = ROOT / "learning-plans/index.html"
     groups = []
-    for slug, name in [("mlir", "MLIR"), ("rust-lifetimes", "Rust 生命周期"), ("cpp-proxy", "C++ Proxy"), ("arm64", "ARM64 与编译器后端")]:
+    for slug, name in [("mlir", "MLIR"), ("rust-lifetimes", "Rust 生命周期"), ("cpp-proxy", "C++ Proxy"), ("arm64", "ARM64 与编译器后端"), ("llm-industrial-search", "LLM 如何参与大规模工业问题求解")]:
         directory = target.parent / slug
         entry = directory / "README.html"
         paths = sorted(p for p in directory.rglob("*.html") if p != entry)

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>评价器怎样把一次运行变成下一轮优化目标</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<header><a href="../../index.html">学习首页</a> · <a href="../index.html">专题目录</a> · <a href="README.html">本专题</a>
+<h1>评价器怎样把一次运行变成下一轮优化目标</h1>
+<p>从同一批运行记录出发，三种合理的评价器可以选出不同的程序。决定差异的是业务允许交换什么、比较的单位是什么，以及谁使用评价结果。</p></header>
+<nav aria-label="本页目录"><ul>
+<li><a href="#measure">从原始记录生成指标</a></li><li><a href="#scalar">一个总分的交换条件</a></li>
+<li><a href="#vector">多个指标如何选优</a></li><li><a href="#interface">分数与诊断分别流向哪里</a></li>
+<li><a href="#validate">怎样验证评价器</a></li></ul></nav>
+<main id="main">
+<section id="measure"><h2>先算清分母，再讨论权重</h2>
+<p>下面用一组<strong>教学数据</strong>演算。它借用仓库组单问题；所有距离、时限与权重均为演示设定。评价器用相同的两批订单回放每个候选。第一批应拣 50 件，第二批 150 件。它从路线相邻位置之间的路网距离累计每批总米数，从订单清单和拣货记录核对每一件是否恰好交付一次，用计时器记录每批规划用时。</p>
+<div class="table-scroll" tabindex="0" aria-label="候选原始记录"><table><thead><tr><th>程序</th><th>两批路程（米）</th><th>两批规划用时（秒）</th><th>核对订单</th><th>每件米数 / 最慢批秒数</th></tr></thead><tbody>
+<tr><th>A</th><td>5,000 / 11,000</td><td>8 / 12</td><td>通过</td><td>80 / 12</td></tr>
+<tr><th>B</th><td>4,500 / 13,500</td><td>7 / 8</td><td>通过</td><td>90 / 8</td></tr>
+<tr><th>C</th><td>4,750 / 14,250</td><td>9 / 13</td><td>通过</td><td>95 / 13</td></tr>
+<tr><th>D</th><td>3,500 / 10,500</td><td>6 / 7</td><td>一件重复，另一件漏拣</td><td>拒绝参与排名</td></tr>
+</tbody></table></div>
+<p>A 的每件距离是 (5,000 + 11,000) / (50 + 150) = 80 米。如果先算每批均值，再给两批相同权重，就得到 (100 + 73.33) / 2 ≈ 86.67 米。前者让每件货贡献相同，后者让每个批次贡献相同。<strong>样本怎样加权</strong>决定了一个指标代表哪种业务流量，和接下来<strong>不同指标怎样加权</strong>是两次决策。这里取最慢批用时是为了演示尾部约束；两批样本不足以估计生产 p99。</p>
+<p>D 的总拣货次数也可能等于 200。只统计总数会把它当成又快又短的胜者，因此验收器逐件比对标识与数量。评价器仍能保存漏单位置和重复件供修复，发布规则要求违例数为零。</p></section>
+<section id="scalar"><h2>单一总分把业务偏好写成了交换率</h2>
+<p>假设团队确认距离和等待时间可以互换，以旧程序的 100 米/件、10 秒作为固定基准。对通过订单核对的程序，最小化损失 <code>L = w × 距离/100 + (1−w) × 耗时/10</code>。若平台只接受越大越好的分数，就提交 <code>−L</code>。归一化使米换成厘米时排名仍然一致，但它不能替人决定一秒钟值多少米。</p>
+<p>A 的损失是 <code>1.2 − 0.4w</code>，B 是 <code>0.8 + 0.1w</code>。两条直线在 <strong>w = 0.8</strong> 相交。若 w = 0.6，A 得 0.96、B 得 0.86，应选 B；若 w = 0.9，A 得 0.84、B 得 0.89，应选 A。在临界点上，A 节约的 10 米/件恰好抵消额外 4 秒。单一分数的解释力来自这个可以质询的交换条件。</p>
+<label for="weight">试算距离权重（0 到 1）</label>
+<input id="weight" type="range" min="0" max="100" value="60" step="1">
+<p><output id="comparison" for="weight" aria-live="polite">w = 0.60，A = 0.960，B = 0.860，选 B。</output></p>
+<p>权重可以来自同一成本单位下的历史核算，例如把行驶距离换成用车成本，把延迟换成实际等待成本；也可由业务负责人对成对方案作出取舍，再据此确定一段可接受的权重范围。若 10 秒是必须遵守的服务上限，A 直接不合格，B 在合格集合中距离最短。此时没有必要为超时估一个价格。</p>
+<p>若确实要用一个数编码优先级，可以利用<strong>已知范围</strong>。例如最大化 <code>完成整单数 + 0.1 × 次级质量</code>，且次级质量始终在 [0,1]，则多完成一个整单必定排在前面。若次级项无界，这个保证随即失效。在搜索中为“几乎可行”的程序提供渐进奖励，也仍要在发布时独立检查硬约束。<a href="https://docs.cloud.google.com/gemini/enterprise/docs/alphaevolve/developer-guide/scoring-approaches">Google Cloud 的归一化和破同分示例</a></p></section>
+<section id="vector"><h2>保留多个指标，也能产生明确的下一步</h2>
+<p>沿用 A、B、C。评价器可以返回两个独立目标 <code>(每件米数, 最慢批秒数)</code>，两项均越小越好。A 和 B 都在两项上优于 C，于是 C 被支配；A 的距离优于 B，B 的耗时优于 A，二者都保留在 Pareto 前沿。前沿只说明哪些解值得继续比较，还没有选出唯一的发布版本。</p>
+<ol><li><strong>搜索时。</strong>从未被支配的解中采样亲本，给下一轮模型提供其程序和分项表现。这样 A 的短路线策略和 B 的快速策略都有后代机会。可调的前沿采样概率控制探索来源，它和“距离占几成业务价值”含义不同。</li>
+<li><strong>部署时。</strong>若作业高峰要求最长 10 秒，则选择 B；若夜间允许 12 秒且希望缩短路线，则选择 A。业务把最终选择延后到运行场景已知时。同一条前沿可以服务两种场景。</li>
+<li><strong>另一种明确顺序。</strong>若合同要求先最小化漏单数、同等漏单再比较距离，就按二元组做字典序比较。这会产生确定的优先级；Pareto 搜索则允许中途保留互有优劣的方案。是否允许漏单候选上线仍由验收约束决定。</li></ol>
+<p>Google Cloud 的实际接口区分数值性的 <code>scores</code> 与供模型读取的诊断性 <code>insights</code>，并可配置直接从 Pareto 前沿抽取亲本的概率；单目标时关闭该选项。平台提供这种能力，只能说明一种可实现的选优机制。FM Logistic 等客户是否启用该选项，需要客户自己的配置或记录才能确认。<a href="https://docs.cloud.google.com/gemini/enterprise/docs/alphaevolve/reference-guide/api-reference">AlphaEvolve API 的多目标返回与亲本采样配置</a></p></section>
+<section id="interface"><h2>评价结果的每个字段，由谁消费？</h2>
+<p>下面是对候选 A 的教学记录。保留门槛、各项测量和原因后，同一份记录能服务两方：搜索器做可重复的比较，模型读取带位置的诊断来提出下一版代码。</p>
+<pre><code>{
+  "candidate": "A",
+  "checks": {"missing_items": 0, "duplicated_items": 0},
+  "observations": {"meters_per_pick": 80, "slowest_batch_seconds": 12},
+  "diagnostics": [{"batch": 2, "elapsed_seconds": 12, "limit_seconds": 10}]
+}</code></pre>
+<p>若 10 秒是硬门槛，控制器标记 A 超时、保留 B，并可把 A 的源码、超时批次与该批输入送回生成模型。模型可以尝试先用便宜的过滤器缩小精算范围。这个改法是<strong>待测假设</strong>：重新回放后，只有在仍能逐件核对、最长用时达标，并且距离有竞争力时，才进入下一轮排名。仅凭“第二批耗时 12 秒”无法断定瓶颈发生在距离模拟，还需细分计时或执行轨迹。</p>
+<p>如果是编译失败，下一步可以由失败的检查名与报错文本直接触发修复；如果是排序实验，下一步可以由多份训练配置、质量指标和失败原因共同形成实验提案。两种系统都能优化行为而无需为每一行诊断配一个权重。具体实现见 <a href="code.html#minions">Stripe 的失败分流</a> 与 <a href="applied.html#kernel">Meta 算子的硬件诊断</a>。</p></section>
+<section id="validate"><h2>验证评分规则本身</h2>
+<p>先拿已知正确的旧程序校准分母、计时和单位；再故意输入重复拣货、超过时限和数值不正确但极快的候选，检查它们会进入“修复”“继续搜索”还是“发布”。对相互支配、完全平分、接近噪声水平三种情形，各测一次选优行为。最终用冻结的规则在未参与调参的订单、芯片尺寸或时间窗上复测，并保留每项指标。总分上涨而业务回退时，分项记录才能定位是权重、样本分布，还是测量出了问题。</p>
+<p>继续阅读时可以分别标注四个证据层次：项目公开了测量项；项目公开了指标的聚合公式；项目公开了如何选下一代；项目公开了最终验收。只有第一项公开时，诸如“缩短 10.4%”的结果无法唯一反推出其余三项。</p></section>
+</main>
+<script>
+const weight = document.getElementById('weight');
+weight.addEventListener('input', () => {
+  const percent = Number(weight.value);
+  const w = percent / 100;
+  const decision = percent === 80 ? '两者同分' : percent > 80 ? '选 A' : '选 B';
+  document.getElementById('comparison').textContent =
+    'w = ' + w.toFixed(2) + '，A = ' + (1.2 - 0.4 * w).toFixed(3) +
+    '，B = ' + (0.8 + 0.1 * w).toFixed(3) + '，' + decision + '。';
+});
+</script></body></html>

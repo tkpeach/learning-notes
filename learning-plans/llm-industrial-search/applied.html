@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>硬件性能反馈如何改变下一版算子</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<header>
+  <a href="../../index.html">学习首页</a> · <a href="../index.html">专题目录</a> · <a href="README.html">本专题</a>
+  <h1>硬件性能反馈如何改变下一版算子</h1>
+  <p>同一个算子，在不同芯片、不同输入尺寸上，耗时可能由完全不同的环节主导。Meta 让 KernelEvolve 读取真实硬件的测量，再为推荐模型生成下一版实现。</p>
+</header>
+<nav aria-label="本页目录"><ul>
+  <li><a href="#kernel">一次内核改写</a></li><li><a href="#measurement">卷积评分与分支选择</a></li><li><a href="#adoption">验收与生产采用</a></li><li><a href="#radar">支付风控候选</a></li>
+<li><a href="#rea">排序质量对照：训练后怎样决定下一组实验</a></li></ul></nav>
+<main id="main">
+<section id="kernel">
+  <h2>KernelEvolve 如何利用一次运行的结果</h2>
+  <p>工程师指定算子、硬件和性能目标。模型生成候选内核后，评测系统编译并执行代码，将数值输出与参考实现比对，在生产中出现的张量尺寸上计时。运行轨迹还能区分主机等待设备、启动过多内核以及芯片访存受限。一个耗时数字能给候选排序，轨迹和计数器则能提示下一次该改哪段代码。<a href="https://engineering.fb.com/2026/04/02/developer-tools/kernelevolve-how-metas-ranking-engineer-agent-optimizes-ai-infrastructure/">Meta 工程说明，Automated Evaluation Framework</a></p>
+  <h3>谁收到反馈，谁改代码</h3>
+  <p>搜索器用评测结果选择继续扩展的候选或退回其他分支。代码生成模型接收运行诊断、目标硬件约束和先前候选的表现。比如，带宽瓶颈会触发内存层级资料检索，编译错误会触发调试资料检索。GPU 上可读出的字段包括占用率、内存吞吐和指令组成；在 Meta 自研 MTIA 上还有处理单元利用率和停顿周期。两类接收者各自使用同一轮评测产生的信息。<a href="https://engineering.fb.com/2026/04/02/developer-tools/kernelevolve-how-metas-ranking-engineer-agent-optimizes-ai-infrastructure/">Meta 对搜索器、知识检索与诊断的说明</a></p>
+  <h3>一段能对照源码理解的改动</h3>
+  <p>WuKong 推荐模型有一步计算 <code>X · (Xᵀ · Y)</code>。论文对照的 torch.compile 实现启动两次批量矩阵乘法，第一次把中间张量写入高带宽显存，第二次再读回来。生成的 Triton 内核将两次乘法融合，按输入尺寸选择能装入片上 SRAM 的分块，中间结果留在片上。两种写法算的是同一个表达式，节省来自少一次中间张量读写。作者在已部署模型的输入尺寸上取样评测，特征数增大时部分曲线的加速比趋近 1。论文给出了原实现、生成策略与测量曲线，具体哪一次提示触发融合仍无法从这些材料还原。<a href="https://arxiv.org/html/2512.23236v1#S5.SS3">KernelEvolve 论文 §5.3.1、图 14</a></p>
+</section>
+<section id="measurement">
+  <h2>把卷积实验还原成一道可以判分的题</h2>
+  <h3>数值正确性先决定是否有资格参与排名</h3>
+  <p>论文 §5.1 的一维卷积实验以 PyTorch 输出为参考，表 3 明示绝对容差 0.0001、相对容差 0.0005。按 PyTorch 逐元素接近判断，对有限参考值 <var>r</var> 和候选值 <var>y</var>，应满足 <code>|y − r| ≤ 0.0001 + 0.0005 × |r|</code>。例如参考值为 2 时，允许绝对误差至多 0.0011。该阈值适用于本组卷积实验；不能从工程博客概述的“bitwise accuracy”推断所有浮点输出逐位相同。<a href="https://arxiv.org/html/2512.23236v1#S5.SS1">论文 §5.1 与表 3</a> · <a href="https://docs.pytorch.org/docs/stable/generated/torch.allclose.html">PyTorch 的容差判定</a></p>
+  <h3>计时与反馈字段</h3>
+  <p>附录 A 为 conv1d、改用 conv2d 的对照和 Triton 实现分别包装前向调用，均经 torch.compile，并在关闭梯度计算时执行。附录示例在 CUDA 上以 FP16 运行 TritonBench，按输入尺寸读取 <code>latency</code>、<code>speedup</code>、<code>accuracy</code>，另取汇总的平均延迟和平均加速比。输入尺寸取自生产模型，示例用随机张量构造输入。图 11 的轨迹含 profiler 开销，只用于定位多余启动与布局转换。附录入口把预热和重复测量交给框架，未显式设定采样次数或分位数。<a href="https://arxiv.org/html/2512.23236v1#A1">论文附录 A，TritonBench 入口与输出</a></p>
+  <p>在 H100、FP16、批量 2048、输入和输出通道各 96、序列长 200 时，同一生成内核相对 conv1d 快 2.30 倍，相对已优化的 conv2d 快 1.62 倍。执行轨迹显示原 conv1d 有五次内核启动，生成版只有权重打包和融合卷积两次。换到批量 64、通道各 768、序列长 1024 的分布外形状，作者报告生成版慢于对照。这里的形状与对照实现都直接改变速度结论。<a href="https://arxiv.org/html/2512.23236v1#S5.SS1">表 3、表 4 与图 11</a></p>
+  <h3>一个候选的分数怎样进入下一轮</h3>
+  <ol>
+    <li><strong>打分。</strong>正文 §3.1 定义正确候选的分数为编译后 PyTorch 参考耗时除以生成内核耗时，数值检查失败、编译失败或运行错误时得零。附录卷积脚本还给出了具体实现：若任一已返回的 accuracy 等于零就报告失败并记零；通过时把正的平均加速比截到 [0.1, 10]。取不到正的平均加速比时脚本保留默认分 1；缺失的单项 accuracy 本身也不会触发这条失败分支。复用这个脚本时需要另查字段是否齐全。<a href="https://arxiv.org/html/2512.23236v1#A1">附录 A，FITNESS_SCORE 分支</a></li>
+    <li><strong>挑父节点。</strong>节点保存内核，边表示一次代码变换。贪心策略扩展最高分节点；树搜索的 UCT 策略在已知高分和较少访问的节点间分配机会；演化策略允许保留多个候选再交叉或变异。论文列出这些可选策略，未给出图 12 每一步实际选择的父节点、探索系数或访问计数。图 12 的卷积轨迹共 300 步，纵向报告的分数为延迟倒数，最高到 6889，量纲与附录截断的加速比不同。<a href="https://arxiv.org/html/2512.23236v1#S3.SS1">论文 §3.1</a> · <a href="https://arxiv.org/html/2512.23236v1#S5.SS1">论文 §5.1，图 12</a></li>
+    <li><strong>生成下一版。</strong>节点的源代码、运行日志、正确性结果、耗时和硬件计数器进入上下文分析；子代理产出瓶颈诊断和优化建议，代码模型据此编辑内核。公开的评分函数只把正确性与耗时用于数值打分。占用率、访存和同步开销供诊断使用，论文没有给它们分配打分权重。<a href="https://arxiv.org/html/2512.23236v1#S3.SS2">论文 §3.2，Runtime Artifact Analysis</a></li>
+  </ol>
+<h3 id="threshold-and-recovery">为什么选这组容差？如果整批失败呢？</h3>
+<p>表 3 和附录给出的是实验配置。两项容差在 |参考值| = 0.2 时贡献相等：小幅值由绝对项提供误差底线，大幅值主要受相对项约束。卷积归约重排可能改变浮点舍入，这解释了使用混合容差的动机，却推导不出这两个具体常数。作者未公布用已知正确实现校准阈值的误差分布、阈值敏感性实验或下游模型质量预算。截断加速比的两个端点同样只有实现证据。<a href="https://arxiv.org/html/2512.23236v1#S5.SS1">卷积实验与附录入口</a></p>
+<p>单个失败会记录输入尺寸、准确性状态与零分。图 12 保留编译或正确性失败的红色节点。分数只告诉搜索器此次无合格产物；代码和失败诊断能给下一轮生成提供方向。一次全败与整个搜索全败要分别处理：图的根可以是规格或基线，尚有预算时框架允许继续扩展其他节点；作者未公开全零同分时具体怎样挑选或重试。达到预算、停滞或目标阈值会终止搜索。卷积部署路径已有厂商实现，若没有合格替代，现有路径可继续服务。论文没有展示此次卷积从全零恢复的运行记录。<a href="https://arxiv.org/html/2512.23236v1#S3.SS1">搜索与停止条件</a> · <a href="https://arxiv.org/html/2512.23236v1#S5.SS2">按形状分派与库实现</a></p>
+<p>解读搜索过程时需要区分三种量：候选能否被部署、继续探索哪个节点、最终生产请求走哪个内核。卷积的发布依据是目标硬件和形状上的正确性与实测性能；论文没有披露 Pareto 发布流程。若另建时延与内存双目标评价，先保留互不支配实现，再用目标设备的显存预算过滤，在剩余集合中选经复测最快的版本。不同设备预算可能使同一条前沿产生不同选择。<a href="evaluation.html#vector">多目标选优算例</a></p>
+</section>
+<section id="adoption">
+  <h2>从算子验收到生产模型吞吐</h2>
+  <p>各候选要先通过参考实现的数值检查，再在相应硬件和输入尺寸上比较性能。论文的卷积案例按平台和形状挑选实现，生成版本较慢时仍可调用厂商库。搜索达到目标、耗尽预算或进展停滞时结束。这些条件解释了如何产出可交付的内核；某次搜索结束后是否正式采用，还要有生产记录支持。<a href="https://arxiv.org/html/2512.23236v1#S5.SS2">卷积案例 §5.2</a> · <a href="https://engineering.fb.com/2026/04/02/developer-tools/kernelevolve-how-metas-ranking-engineer-agent-optimizes-ai-infrastructure/">Meta 对终止条件和生产使用的说明</a></p>
+  <h3>项目方披露的生产指标</h3><p>Meta 报告已用该系统优化生产推荐模型。在 NVIDIA GPU 上，Andromeda 广告模型的推理吞吐提高超过 60%，对照模型已经使用 torch.compile 和厂商库。在 MTIA 上，另一项广告模型训练吞吐提高超过 25%。前者是模型推理吞吐，后者是训练吞吐；WuKong 的分块和融合另有算子级测量。公开资料不足以把上述模型收益归到某一次融合，或据此计算全站广告服务节省的成本。工程博客和论文都是项目方披露。<a href="https://engineering.fb.com/2026/04/02/developer-tools/kernelevolve-how-metas-ranking-engineer-agent-optimizes-ai-infrastructure/">Meta 生产结果</a> · <a href="https://ieeexplore.ieee.org/abstract/document/11617429">ISCA 部署论文</a></p>
+</section>
+<section id="radar">
+  <h2>支付风控候选：Stripe Radar</h2>
+  <p>团队把真实漏判交易和既往实验交给代理；代理针对训练损失下降、验证损失上升提出提前平均模型参数，工程师参与筛选并决定发布。新配置在受控比较中召回率提高超过 8%，文章未确认这项配置的生产放量，年度止损金额为估算。<a href="https://stripe.dev/blog/scaling-radar-fighting-fraud-with-agent-assisted-machine-learning">Stripe 工程团队记录，Learning from a fraud attack</a></p>
+</section>
+<section id="rea"><h2>排序质量对照：训练后怎样决定下一组实验</h2>
+<p>推荐模型一次训练占用数小时甚至数天。这里最稀缺的是下一组实验的 GPU 预算。工程师给定基线排序模型、优化目标和预算，REA 交付的是经训练比较的模型改进提案。最终发布由工程师批准。</p>
+<ol>
+<li><strong>先拆假设。</strong>规划代理查询历史实验、基线配置和研究代理的建议，列出要单独验证的架构或训练策略。工程师确认预计 GPU 成本后，执行器提交并行训练任务，保存状态并休眠。</li>
+<li><strong>分开处理运行失败与模型效果。</strong>作业结束时唤醒执行器。显存耗尽、损失突然发散等信号交给故障处理逻辑，决定排除或诊断哪项实验。完成的作业则把配置、结果和关键指标一起写回实验数据库；单独留下一个指标将无法判断它对应哪种改动。</li>
+<li><strong>据结果改变下一轮。</strong>假设生成器读取这些成败记录，先比较单项策略，再组合有希望的改动，最后把剩余预算投给表现最好的组合。输出从一个改进猜想变成下一批可执行的训练配置。到预算阈值即暂停或停止。</li>
+<li><strong>验收。</strong>团队用基线模型比较候选，并披露在六个模型上的生产验证，三位工程师为八个模型提交了上线提案。文章未列出逐模型绝对准确率、在线 A/B 分母或每份提案的放量结果。可确认工具已用于工业实验流程，无法将提案数换算成上线数或营收。</li>
+</ol><p>Meta 11 月进一步说明跨模型推广流程：候选要改善离线归一化熵等预测指标，并守住训练与推理成本等护栏，随后须在在线 A/B 测试中取得统计显著收益。3 月六模型汇总没有披露原始指标与聚合权重，无法从 11 月的流程倒推各候选的质量分数。<a href="https://engineering.fb.com/2026/11/18/ml-applications/ai-agents-to-scale-ml-innovations-across-ads-ranking-models/">Meta 11 月的推广与验收流程</a></p><p>这个案例与同页的 KernelEvolve 共用推荐业务背景，却优化不同对象：一个反馈周期结束后，REA 选择下一次昂贵的训练实验，KernelEvolve 则产生下一版算子程序。<a href="https://engineering.fb.com/2026/03/17/ml-applications/ranking-engineer-agent-rea-autonomous-ai-system-accelerating-meta-ads-ranking-innovation/">Meta 的规划、实验日志与首次生产验证说明</a></p>
+</section>
+</main>
+</body></html>
