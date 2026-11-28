@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="scripts/export_arm64_offline.py">
+<title>ARM64 离线学习全书（六章完整版）</title>
+<style>
+
+:root {
+  color-scheme: light dark;
+  --bg: #f5f6f2;
+  --paper: #fff;
+  --ink: #24332e;
+  --muted: #596b63;
+  --line: #dbe3dc;
+  --accent: #23634c;
+  --soft: #edf5ef;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+body {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 48px 32px 72px;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 32px 40px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.9 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  overflow-wrap: anywhere;
+}
+a { color: var(--accent); text-underline-offset: .22em; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 3px; }
+.skip-link { position: absolute; top: -100px; left: 16px; padding: 8px 16px; background: var(--paper); }
+.skip-link:focus { top: 12px; }
+header { grid-column: 1 / -1; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+header > p:first-child { margin: 0 0 22px; font-size: .85rem; }
+.eyebrow { color: var(--accent); font-size: .8rem; font-weight: 650; letter-spacing: .12em; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.4; letter-spacing: -.035em; margin: 8px 0 16px; }
+.lead { max-width: 48em; color: var(--muted); margin-bottom: 0; }
+nav { position: sticky; top: 28px; align-self: start; font-size: .88rem; }
+nav > p { margin: 0 0 12px; color: var(--muted); font-size: .75rem; letter-spacing: .12em; }
+nav ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+nav a { display: block; padding: 9px 0 9px 16px; text-decoration: none; }
+nav a:hover { background: var(--soft); border-radius: 0 6px 6px 0; }
+main { min-width: 0; }
+section { padding: 30px 34px; margin-bottom: 24px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+h2 { margin: 0 0 18px; font-size: 1.35rem; line-height: 1.5; letter-spacing: -.02em; }
+h3 { font-size: 1rem; line-height: 1.6; margin: 0 0 8px; }
+p { margin: 0 0 18px; }
+section > :last-child { margin-bottom: 0; }
+ul { padding-left: 1.3em; margin: 0 0 20px; }
+li { padding-left: .15em; margin: 0 0 12px; }
+li::marker { color: var(--accent); }
+strong { font-weight: 650; }
+code { font: .86em/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--soft); border-radius: 4px; padding: .13em .35em; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; margin: 24px 0; font-size: .9rem; }
+caption { text-align: left; font-size: .8rem; color: var(--muted); margin-bottom: 10px; }
+th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 14px 12px; }
+thead th { background: var(--soft); font-weight: 600; }
+tbody th { width: 30%; font-weight: 550; }
+blockquote { margin: 24px 0; padding: 22px 24px; background: var(--soft); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; }
+blockquote > :last-child { margin-bottom: 0; }
+.note { padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--soft); border-radius: 0 8px 8px 0; }
+details { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 12px 0; }
+details[open] summary { margin-bottom: 12px; }
+footer { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; padding-top: 8px; border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  body { display: block; padding: 24px 16px 40px; font-size: 16px; }
+  header { margin-bottom: 24px; }
+  nav { position: static; margin-bottom: 24px; }
+  nav ul { display: flex; flex-wrap: wrap; gap: 8px; border: 0; }
+  nav li { margin: 0; padding: 0; }
+  nav a { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: .8rem; }
+  section { padding: 24px 20px; }
+  table { min-width: 500px; }
+  .table-stack, .table-stack tbody, .table-stack tr, .table-stack tbody th, .table-stack td { display: block; width: 100%; min-width: 0; }
+  .table-stack caption { display: block; }
+  .table-stack thead { display: none; }
+  .table-stack tr { padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .table-stack th, .table-stack td { padding: 4px 0; border: 0; }
+  tbody th { font-weight: 650; }
+  blockquote { padding: 18px; }
+  footer { margin-top: 28px; }
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #151d1a; --paper: #1c2721; --ink: #e2eae4; --muted: #a9b9ae; --line: #34463b; --accent: #9ed5b8; --soft: #26382c; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  :root { color-scheme: light; --bg: #fff; --paper: #fff; --ink: #111; --muted: #444; --line: #ccc; --accent: #222; --soft: #f5f5f5; }
+  body { display: block; max-width: none; padding: 0; font-size: 11pt; }
+  nav, .skip-link, footer { display: none; }
+  section { padding: 18px 0; border: 0; border-radius: 0; }
+  h2, h3 { break-after: avoid; }
+  tr, blockquote { break-inside: avoid; }
+  details::details-content { content-visibility: visible; }
+}
+
+/* Reading pages share presentation only; their HTML remains the editable source. */
+nav { max-height: calc(100vh - 56px); overflow-y: auto; }
+h2, h3, h4 { scroll-margin-top: 1.5rem; }
+pre { margin: 24px 0; padding: 18px 20px; overflow-x: auto; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; line-height: 1.7; }
+pre code { padding: 0; background: transparent; white-space: pre; overflow-wrap: normal; }
+pre:has(code.language-text) { white-space: pre-wrap; }
+pre code.language-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.table-scroll { max-width: 100%; overflow-x: auto; margin: 24px 0; }
+.table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.table-scroll table { margin: 0; }
+.part-label { margin: 0 0 20px; color: var(--muted); font-size: .85rem; }
+.flow-diagram { width: 100%; height: auto; color: var(--ink); }
+.flow-diagram rect { fill: var(--soft); stroke: var(--accent); }
+.flow-diagram text { fill: var(--ink); font-family: inherit; font-size: 15px; }
+.flow-diagram path { fill: none; stroke: var(--accent); stroke-width: 2; }
+.flow-diagram polygon { fill: var(--accent); }
+@media (max-width: 760px) {
+  nav { max-height: none; overflow: visible; }
+  pre { padding: 14px; }
+}
+@media print {
+  nav { display: none; }
+  pre, pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .table-scroll { overflow: visible; }
+}
+
+.diagram-scroll { margin: 24px 0; overflow-x: auto; }
+.diagram-scroll svg { display: block; min-width: 640px; }
+figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+
+.diagram-scroll svg.flow-vertical { min-width: 280px; max-width: 520px; margin-inline: auto; }
+@media (max-width: 760px) {
+  nav { max-height: 32vh; overflow-y: auto; }
+}
+
+/* Catalogs group existing materials without imposing a layout on lesson content. */
+.entry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; margin: 24px 0; }
+.entry-card { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 8px; }
+.entry-card p { color: var(--muted); font-size: .9rem; }
+.entry-card > :last-child { margin-bottom: 0; }
+.section-more { margin-top: 24px; }
+.catalog-list { list-style: none; padding: 0; }
+.catalog-list li { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.catalog-list li:last-child { border-bottom: 0; }
+
+/* Single-file offline edition: embedded shared reading styles plus mobile adjustments. */
+body { max-width: 1120px; }
+header .meta, .meta { color: var(--muted); font-size: .88rem; }
+main { max-width: 760px; }
+h3 { margin-top: 1.8em; font-size: 1.08rem; }
+dl { margin: 0 0 1.5em; }
+dt { font-weight: 650; margin-top: 1em; color: var(--accent); }
+dd { margin: .3em 0 1em; }
+.exercise { padding: .3em 1em; background: var(--soft); border-radius: 8px; }
+.exercise p { margin-bottom: 1em; }
+.back { margin-top: 1.6em; font-size: .85rem; }
+.flow { display: grid; gap: .5em; margin: 1.5em 0; }
+.flow span { padding: .5em .8em; border-left: 3px solid var(--accent); background: var(--soft); }
+@media (max-width: 760px) {
+ body { padding: 24px 14px 40px; font-size: 17px; line-height: 1.85; }
+ main { max-width: none; }
+ section { padding: 24px 18px; }
+ nav { max-height: none; overflow: visible; }
+ nav a { min-height: 44px; display: flex; align-items: center; }
+ h1 { font-size: 1.9rem; }
+ pre { padding: 14px 12px; font-size: .88em; }
+ summary { min-height: 44px; }
+}
+
+
+/* Quiz controls remain local to this standalone document. */
+.quiz { padding: 20px; margin-top: 24px; }
+.quiz h3 { margin: 0 0 16px; }
+.quiz fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.quiz legend, .quiz-label { display: block; font-weight: 600; margin-bottom: 10px; }
+.quiz-option { display: flex; align-items: flex-start; gap: 12px; padding: 12px; min-height: 48px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: var(--paper); }
+.quiz-option input { flex-shrink: 0; width: 20px; height: 20px; margin: 5px 0 0; accent-color: var(--accent); }
+.quiz textarea { display: block; width: 100%; min-height: 130px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; line-height: 1.7; color: var(--ink); background: var(--paper); resize: vertical; }
+.quiz-hint { font-size: .85rem; color: var(--muted); margin-top: 8px; }
+.quiz-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; }
+.quiz button { min-height: 46px; padding: 10px 16px; border: 1px solid var(--accent); border-radius: 8px; font: inherit; font-size: 16px; cursor: pointer; color: var(--bg); background: var(--accent); }
+.quiz .quiz-reset { color: var(--accent); background: var(--paper); }
+.quiz button:focus-visible, .quiz textarea:focus-visible, .quiz input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.quiz-status { margin-top: 12px; font-weight: 600; }
+.quiz-status:empty { display: none; }
+.quiz.enhanced details { padding: 14px 0 0; border-top: 1px solid var(--line); }
+.quiz.enhanced details summary { display: none; }
+[hidden] { display: none !important; }
+@media print { .quiz form { display: none; } .quiz details[hidden] { display: block !important; } }
+
+.pager { display:flex; flex-wrap:wrap; gap:12px; margin:24px 0; }
+.pager a { padding:10px 14px; min-height:44px; background:var(--soft); border:1px solid var(--line); border-radius:8px; }
+.lesson-map { color:var(--muted); }
+.worked { padding:18px; border-left:3px solid var(--accent); background:var(--soft); margin:24px 0; }
+.worked p:last-child { margin-bottom:0; }
+@media (max-width:760px) { section { padding:24px 16px; } .worked { padding:14px; } }
+
+.offline-chapter { margin-bottom: 48px; }
+.offline-chapter > h2 { font-size: 1.65rem; padding: 20px 0; border-bottom: 2px solid var(--accent); }
+.offline-chapter section > h3 { margin-top: 0; font-size: 1.35rem; }
+.offline-chapter h4 { font-size: 1.08rem; margin: 1.8em 0 .7em; }
+.offline-chapter { scroll-margin-top: 1rem; }
+
+</style>
+</head><body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><div class="eyebrow">AARCH64 · 全六章 · 单文件离线版</div><h1>ARM64 离线学习全书</h1><p class="lead">全部正文、推导、自测和答案均在本文件中。章节跳转无需访问其他文件，断网可读。</p></header>
+<nav id="contents" aria-label="全书目录"><p>全书目录</p><ul><li><a href="#overview">学习说明与总览</a></li><li><a href="#chapter-01">01 · 机器如何执行程序</a></li><li><a href="#chapter-02">02 · 寄存器、位宽与指令选择</a></li><li><a href="#chapter-03">03 · 地址、访存与存储层次</a></li><li><a href="#chapter-04">04 · 控制流、函数调用与栈</a></li><li><a href="#chapter-05">05 · 流水线、乱序与性能判断</a></li><li><a href="#chapter-06">06 · 内存顺序与向量计算</a></li></ul></nav>
+<main id="content"><article id="overview" class="offline-chapter"><h2>学习说明与总览</h2><section id="overview-start"><h3>离线打开与学习方式</h3>
+<p class="portable-entry note"><strong>手机阅读推荐：</strong><a href="#contents">打开或下载六章完整单文件版</a>。全部内容与自测内置，章节只作文件内跳转，无需相邻文件访问。</p>
+<p>这是一套已经写好的入门讲义。六章均包含概念解释、逐步推导、硬件原理、编译器联系、交互自测和解析，直接顺序阅读即可，不需要复制提示词，也不需要联网补齐正文。</p>
+<p><strong>这是包含全部六章的单文件离线版。</strong>正文、样式、交互与答案全部内置；只需下载或复制本文件。目录与章节链接都在文件内跳转，外部资料仅作可选延伸。</p>
+<p>默认你会基本 C/C++ 函数、整数与指针，不要求汇编基础。建议约 12—16 小时，按理解程度调整。正文不依赖脚本；选择/填写后查看答案需要阅读器允许本地脚本，禁用时仍可展开参考答案。自测不联网、不上传、不自动保存输入。</p>
+<p>每章顺序为“基本概念 → 逐步推导 → 自测”。手机无需编译器，纸笔推导即可学习；可选工具命令只是之后观察编译结果的方式。汇编是符合所述前提的教学序列，未宣称已在你的设备运行或完成性能测量。</p>
+<p class="note">请用支持 HTML 的浏览器或阅读器打开。若当前应用只显示源码或禁用脚本，交互可能不可用；正文仍可直接阅读，答案可用原生折叠项展开。即使目录跳转受应用限制，也可向下连续阅读全部六章。</p>
+</section>
+<section id="overview-route"><h3>六章正文，从这里开始</h3>
+<ol><li><a href="#chapter-01"><strong>第 1 章 · 机器如何执行程序</strong></a><p>先把状态、指令与执行分开；手推 3a+b，理解架构结果与内部执行。</p></li><li><a href="#chapter-02"><strong>第 2 章 · 寄存器、位宽与指令选择</strong></a><p>从 W/X 关系和补码出发，推导扩展、立即数构造与乘加覆盖。</p></li><li><a href="#chapter-03"><strong>第 3 章 · 地址、访存与存储层次</strong></a><p>逐字节推导数组地址，理解缓存、TLB、别名和 spill。</p></li><li><a href="#chapter-04"><strong>第 4 章 · 控制流、函数调用与栈</strong></a><p>手推分支与跨函数调用，跟踪 SP、返回地址和保存责任。</p></li><li><a href="#chapter-05"><strong>第 5 章 · 流水线、乱序与性能判断</strong></a><p>计算依赖链与独立操作的时间，理解重命名、乱序窗口与成本模型。</p></li><li><a href="#chapter-06"><strong>第 6 章 · 内存顺序与向量计算</strong></a><p>完整分析发布数据的同步前提，再手推 Neon 四通道数组相加。</p></li></ol><p id="overview-machine"><a href="#chapter-01">进入第 1 章：机器如何执行程序 →</a></p><p id="overview-compute"><a href="#chapter-02">进入第 2 章：寄存器、位宽与指令选择 →</a></p><p id="overview-memory"><a href="#chapter-03">进入第 3 章：地址、访存与存储层次 →</a></p><p id="overview-control"><a href="#chapter-04">进入第 4 章：控制流、函数调用与栈 →</a></p><p id="overview-cpu"><a href="#chapter-05">进入第 5 章：流水线、乱序与性能判断 →</a></p><p id="overview-ordering"><a href="#chapter-06">进入第 6 章：内存顺序与向量计算 →</a></p>
+</section>
+<section id="overview-layers"><h3>贯穿全书的四个层次</h3>
+<dl><dt>通用知识</dt><dd>位表示、数据依赖、局部性、调用协作、有限资源和优化合法性。</dd><dt>A64 的具体规则</dt><dd>指令语义、寄存器视图、寻址方式、立即数编码和扩展指令。</dd><dt>微架构</dt><dd>流水线、乱序窗口、缓存容量、执行单元数量和具体指令代价。</dd><dt>ABI 与平台</dt><dd>参数结果传递、寄存器保存与栈约束；具体系统可能补充自己的规则。</dd></dl><p>暂缓异常级、页表位格式、完整指令编码表、密码学扩展和 SME。x86-64 是主要对照；不会用“RISC 更快”“指令更少就更快”等口号代替条件分析。</p>
+</section>
+<section id="overview-review"><h3>综合复习与编译器后端入口</h3>
+
+<p>重新看<a href="#chapter-03">第 3 章</a>的 <code>f(a, i, k)</code>。尝试连续解释：参数如何进入寄存器 → 元素大小如何影响地址 → LDR 如何取数 → ADD 如何使用加载结果 → 结果如何返回 → 为什么可能没有栈帧 → 这段代码的性能为什么还取决于 CPU 与缓存。</p>
+<p>再做三次变化：① 把元素改成 uint32_t，观察载入宽度、索引缩放和扩展；② 在中间调用另一个函数，判断哪些活跃值必须跨调用保存；③ 把单次计算改成循环，判断依赖链、访存局部性和向量化机会。先推理，暂不要求实际运行。</p>
+<p>当你能解释上述变化，并把每条依据归到“通用原理 / ISA / 微架构 / ABI”之一，就有了继续学习后端的起点。不要求背出全部指令。</p>
+<h4>接到编译器中后端</h4>
+<ul><li><strong>类型与操作合法化：</strong>IR 的类型和运算能否直接由目标支持？</li><li><strong>指令选择：</strong>怎样把表达式、地址和条件匹配为机器指令？</li><li><strong>寄存器分配：</strong>有限寄存器、调用保存责任与 spill 如何影响生成代码？</li><li><strong>调度与成本模型：</strong>怎样平衡依赖、执行资源、代码大小与寄存器压力？</li><li><strong>中端与目标的接口：</strong>别名、浮点语义、原子语义决定变换是否合法，目标信息参与判断是否值得做。</li></ul>
+<h4>可选：之后在电脑上观察编译结果</h4>
+<pre><code>// probe.c：不依赖系统头文件
+unsigned long long f(
+    const unsigned long long *a,
+    unsigned long long i,
+    unsigned long long k) {
+    return a[i] + k;
+}</code></pre>
+<pre><code>clang --version
+clang --target=aarch64-none-elf \
+  -O2 -S probe.c -o probe.s</code></pre>
+<p>前提是所安装的 Clang 包含 AArch64 目标支持；这里只生成汇编，不链接、不执行，所选裸机目标也不等于手机或 macOS 的 ABI。记录自己的版本再比较输出。本次材料检查使用 Apple Clang 17.0.0，已对该例生成 AArch64 裸机目标汇编，并对主要教学指令序列完成汇编解析；没有链接、实际执行或性能测试。你的其他设备无需安装工具即可阅读正文。</p>
+
+<h4>综合题的逐步解析</h4><p>对 f(a,i,k)，先用 ABI 确定入口参数位置；再用元素大小把索引变为字节偏移；匹配 LDR 的缩放寻址；加载结果与 k 相加；把结果留在 x0，RET 根据 x30 返回。没有跨调用活跃值或必须落内存的对象时，不必建立栈帧。结果正确由语义决定，实际耗时还依赖加载命中、依赖延迟和具体 CPU。</p><p>改为 uint32_t 元素时，索引缩放和读取宽度改变；插入函数调用时，跨调用活跃值要避开可被破坏的寄存器或另行保存；改为循环时，循环携带依赖、别名与边界决定重排和向量化是否合法，缓存与成本模型决定收益。每次都先重新证明语义，再讨论性能。</p>
+</section>
+<section id="overview-sources"><h3>资料与证据边界</h3>
+
+<p>正文是面向本阶段的综合讲解；下面是核查与延伸入口，核查日期为 2026-11-06。在线文档会更新，具体指令合法形式仍以对应架构与目标特性为准。离线阅读不依赖这些链接。</p>
+<ol><li id="overview-ref-a64"><a href="https://developer.arm.com/documentation/102374">Arm：A64 Instruction Set Architecture Guide</a>。查指令类别、寻址、立即数与条件执行；先读总览，不逐项背诵。</li>
+<li id="overview-ref-registers"><a href="https://support.arm.com/documentation/100069/0606/Overview-of-AArch64-state/Registers-in-AArch64-state">Arm：Registers in AArch64 state</a>。核对 W/X 视图、写入清零和特殊寄存器。</li>
+<li id="overview-ref-abi"><a href="https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst">Arm：AAPCS64</a>。核对普通调用的寄存器职责和栈约束，平台扩展需另外核对。</li>
+<li id="overview-ref-llvm"><a href="https://www.llvm.org/docs/CodeGenerator.html">LLVM：The Target-Independent Code Generator</a>。连接合法化、指令选择、调度和寄存器分配。</li>
+<li id="overview-ref-order"><a href="https://support.arm.com/documentation/102336/0100/Memory-ordering">Arm：Memory ordering</a>。理解弱顺序以及排序约束的必要性。</li>
+<li id="overview-ref-vector"><a href="https://learn.arm.com/learning-paths/servers-and-cloud-computing/sve/sve_basics/">Arm：From Neon to SVE</a>。区分固定宽度 SIMD 与可伸缩向量。</li></ol>
+<p>硬件背景补充：<a href="https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Armv8-A%20Instruction%20Set%20Architecture.pdf?revision=ebf53406-04fd-4c67-a485-1b329febfb3e">Arm：Armv8-A Instruction Set Architecture</a>，可延伸阅读架构执行模型与内部乱序实现的区别。</p>
+<p>校验范围：HTML 结构、相对链接、文件夹独立复制后的资源完整性与十二道自测交互逻辑已检查；主要指令序列通过 Apple Clang 17.0.0 的 AArch64 汇编解析。浏览器工具因安全策略限制本地文件访问，尚未完成桌面与手机视觉核验。性能段落只提供定性推理，不提供某颗 CPU 的实测周期或“哪个平台必然更快”的结论。并发例子是有明确前提的语言语义说明，不是完整并发算法。</p>
+
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article><article id="chapter-01" class="offline-chapter"><h2>01 · 机器如何执行程序</h2><section id="chapter-01-foundation"><h3>先建立基本概念</h3>
+
+<p class="meta">建议 1.5—2 小时 · 先理解因果，再记指令</p>
+
+<h4>先把四个层次分开</h4>
+<dl><dt>通用原理</dt><dd>程序要保存状态、计算结果和选择执行路径；数据依赖、局部性和资源有限是跨平台问题。</dd>
+<dt>ISA：指令集架构</dt><dd>定义指令语义和软件可见的机器状态，是软硬件之间的契约。AArch64 是执行状态，A64 是其中使用的指令集；arm64 是工具和平台中常见的名称。本阶段聚焦用户态 A64。</dd>
+<dt>微架构：具体 CPU 实现</dt><dd>流水线多深、执行单元多少、缓存多大、是否乱序执行，属于具体处理器的实现。相同 ISA 可以有不同实现。</dd>
+<dt>ABI：软件之间的约定</dt><dd>规定参数和返回值放哪里、谁保存寄存器等。它和 ISA 有联系，但不是同一层规则。</dd></dl>
+<h4>一条指令改变什么</h4>
+<p>把寄存器理解为 CPU 中软件能够命名的一小组存储位置，把内存理解为按地址访问的字节空间。PC 表示当前执行位置；算术指令产生新值，访存指令在寄存器和内存之间传递数据，分支改变后续执行位置。</p>
+<pre><code>// 示意：不是完整函数
+ldr x0, [x1]
+add x0, x0, #1
+str x0, [x1]</code></pre>
+<p>假设 x1 保存有效地址 0x1000，该处存着 64 位整数 7：第一条读取 8 字节到 x0，第二条使 x0 变成 8，第三条把 8 写回。方括号表示访问该地址处的内存；<code>#1</code> 表示立即数 1。例子假设普通可访问内存、无并发修改。</p>
+<h4>硬件内部不必逐条串行完成</h4>
+<p>概念上可以沿“取指 → 译码 → 执行 → 访存 → 提交”理解处理器，但并非每条指令都访存，也并非所有 CPU 都采用相同的五级流水线。现代高性能 CPU 可以让多条指令同时处于不同阶段；乱序实现还会在依赖允许时提前执行后面的操作。架构可见结果仍须满足 ISA，包括异常和内存顺序规则。</p>
+<p class="note"><strong>编译器联系：</strong>指令选择主要回答“哪些指令能实现这个语义”；性能优化还要回答“它们在目标 CPU 上如何占用资源”。先正确，再评估代价。</p>
+
+
+</section>
+<section id="chapter-01-worked"><h3>逐步推导与硬件原理</h3>
+
+<h4>从一个完整函数开始，先理解“值在哪里”</h4>
+<p>设 uint64_t 表示无符号 64 位整数，下面的函数计算 3a+b；无符号结果按 2 的 64 次方取模。我们暂时只接受一个调用约定前提：进入函数时，a 在 x0，b 在 x1；返回值放在 x0，第 4 章解释原因。</p>
+<pre><code>uint64_t scale_add(uint64_t a, uint64_t b) {
+    return a * 3 + b;
+}
+
+// 一种可行写法；函数标签表示入口位置
+scale_add:
+    add x2, x0, x0, lsl #1
+    add x0, x2, x1
+    ret</code></pre>
+<p>第一条 ADD 的第三个操作数不是直接取 x0，而是取 x0 左移 1 位后的值，所以得到 a+2a。第一个操作数 x2 是目的寄存器，后面的 x0 与移位后的 x0 是来源。第二条将 3a 与 b 相加写回 x0。RET 将控制转回调用者；它不是“把 x0 发送出去”，返回值位置是调用双方遵守的约定。</p>
+<div class="worked"><p><strong>代入 a=5、b=7，逐步推导。</strong>入口：x0=5、x1=7；第一条后：x2=15，x0 和 x1 不变；第二条后：x0=22；返回后，调用者按约定从 x0 取得 22。x2 的中间值只是为了保存计算结果，不对应内存中的某个局部变量。</p></div>
+<p>这也解释了一个容易混淆的地方：变量名属于源程序；寄存器名属于机器程序。编译器可以让一个变量在不同时刻位于不同位置，也可以让同一寄存器在不同时间保存不同变量。后端的工作不是给每个源变量永久分配一个寄存器。</p>
+<h4>机器码、汇编和反汇编是什么关系</h4>
+<p>CPU 不读取文本形式的 ADD，而是读取指令编码。汇编是编码的可读写法；汇编器将文本及符号转换成目标文件，链接器再把不同函数和数据的地址关系拼接起来。反汇编则从编码恢复可读的指令形式。源代码的一行不对应固定数量的机器指令，汇编中的标签、注释和某些指令性说明也不是可执行指令。</p>
+<p>A64 基本指令每条占 4 字节，因此在没有分支的普通执行路径上，下一条通常位于当前地址加 4 的位置。这是指令长度，不是整数或指针的长度：64 位数据和 32 位指令编码可以同时存在。代码中写的标签是地址的名字，并不额外占一条机器指令。</p>
+<h4>为什么需要“提交”，而不能执行完就算数</h4>
+<p>想象后面的一条加法已经算完，但前面的一次读取还在等内存。如果读取最终发生异常，程序应在正确的指令位置报告异常，不能让后面的计算像已经正常完成一样暴露给程序。许多乱序实现因此区分“内部算出结果”和“按程序顺序确认架构结果”。后者常称提交或退休。具体机制由实现决定，不要求所有 AArch64 CPU 都有相同的内部结构。</p>
+<p>这个概念直接影响优化：即使两条指令最终算出的普通数值一样，若移动可能产生异常或具有副作用的操作，语义也可能改变。编译器证明等价时必须考虑该层 IR 所承诺的全部可观察行为。</p>
+<h4>把差异归到正确层次</h4>
+<ul><li><strong>通用：</strong>状态、依赖、控制流，以及代码表示与执行之间的区别。</li><li><strong>A64：</strong>这里使用的操作数形式、寄存器名字、固定 4 字节指令编码。</li><li><strong>微架构：</strong>一周期取几条指令、是否乱序、执行与提交如何组织。</li><li><strong>ABI：</strong>本例参数和结果为什么在 x0/x1。</li></ul>
+
+</section>
+<section id="chapter-01-practice"><h3>自测与推导练习</h3>
+<div class="exercise quiz" id="chapter-01-quiz-1">
+<h4>自测 1 · 如果某颗 CPU 有更大的缓存，是否意味着它使用了另一套指令集？</h4>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>意味着，缓存容量是指令集的一部分</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>不意味着，缓存容量通常属于微架构属性</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="chapter-01-quiz-1-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="chapter-01-quiz-1-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不意味着。缓存容量通常是微架构属性，ISA 可以保持相同。类似地，一次运行更快不能直接证明编译器选择了更好的指令；缓存状态、输入和具体 CPU 都可能影响结果。</p></details>
+</div><div class="exercise quiz" id="chapter-01-worked-1"><h4>纸笔练习 · 先推导，再对照</h4><p>设 scale_add 的入口 x0=6、x1=4。逐条写出两条 ADD 后的 x2、x0，并说明哪些寄存器代表源变量。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="chapter-01-worked-1-input">你的推导</label><textarea id="chapter-01-worked-1-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="chapter-01-worked-1-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="chapter-01-worked-1-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>第一条后 x2=6+(6<<1)=18，x0 仍为 6；第二条后 x0=18+4=22。x0 先承载 a 后承载结果，x2 承载中间值，寄存器和源变量并非永久一一对应。检查：直接计算 6×3+4=22。这个纸笔检查验证状态推导，不验证具体 CPU 的运行周期。</p></details></div>
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article><article id="chapter-02" class="offline-chapter"><h2>02 · 寄存器、位宽与指令选择</h2><section id="chapter-02-foundation"><h3>先建立基本概念</h3>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h4>寄存器名字与数据宽度</h4>
+<p>AArch64 有 x0—x30 这 31 个通用整数寄存器。w0—w30 是同一组寄存器的低 32 位视图，并不是另一组独立存储。写入 w0 会把 x0 的高 32 位清零；读取 w0 只看低 32 位。SP 是栈指针；XZR/WZR 读取为零、写入被丢弃。指令中的某些寄存器编码会按指令位置解释为 SP 或零寄存器，不能把它们当作任意可互换的 x31。<a href="#overview-ref-registers">[2]</a></p>
+<pre><code>// 初始 x0 = 0xffffffffffffffff
+mov w0, #1
+// 现在 x0 = 0x0000000000000001</code></pre>
+<p>寄存器里只有比特。有符号与无符号解释要结合运算：同样的加法比特电路可计算两者的低位结果，但比较、右移和扩展时必须选择正确语义。A64 的 ADD 产生固定位宽结果；这不等于 C/C++ 的有符号溢出也有相同语言语义。编译器还必须遵守源语言及 IR 的约束。</p>
+<h4>为什么常量有时需要多条指令</h4>
+<p>A64 指令固定为 32 位编码。编码既要说明操作种类，也要容纳寄存器和其他参数，因此无法在一条这样的指令里直接容纳任意 64 位常量。不同指令给立即数分配的位和解释方式不同：例如 ADD 的常见立即数形式使用 12 位无符号数，可选择左移 12 位。不是任意整数都能直接写成它的操作数。<a href="#overview-ref-a64">[1]</a></p>
+<p>构造大常量可以组合 MOVZ/MOVK，某些常量可用其他编码或从内存加载。汇编里的 MOV 还可能是某条真实指令的别名；别名不一定增加机器指令，汇编器伪指令则可能展开。看汇编文字和看最终机器编码，是两个观察层次。</p>
+<h4>计算形状与指令选择</h4>
+<pre><code>// 无符号 64 位，结果取低 64 位
+// return a * b + c;
+madd x0, x0, x1, x2
+ret</code></pre>
+<p>在参数依次位于 x0、x1、x2 的调用约定下，MADD 可以表达整数乘加。它体现了“一个表达式形状可以匹配一条目标指令”。但若乘积还被其他地方使用，融合未必消除原来的乘法；合法性、共享使用和目标成本都要考虑。整数 MADD 与浮点融合乘加的舍入问题也不同。</p>
+<p class="note"><strong>平台对比：</strong>位宽与编码空间限制是通用问题；W/X 的对应规则、立即数集合和 MADD 的具体语义属于 A64。x86-64 使用可变长度编码，但同样不是所有常量、操作数组合都可任意编码。不要把 RISC 理解成“每条指令耗时一个周期”。</p>
+
+
+</section>
+<section id="chapter-02-worked"><h3>逐步推导与硬件原理</h3>
+
+<h4>先把有符号与无符号解释算清楚</h4>
+<p>以 8 位数作缩小模型：比特 11111111 按无符号解释是 255，按二进制补码解释是 -1。把同一比特串加 1，保留低 8 位都会得到 00000000。区别不在“寄存器知道它是负数”，而在语言允许什么，以及后续使用哪种比较、扩展或移位指令。</p>
+<p>右移最能看出区别：逻辑右移补零，算术右移复制符号位。8 位示意中，11110000 逻辑右移 1 位得到 01111000，算术右移得到 11111000。实际 A64 的 LSR 与 ASR 按相应寄存器宽度处理。把小位宽有符号值转成大位宽时，需要符号扩展；无符号值通常做零扩展。</p>
+<pre><code>// x0 中低 32 位 = 0xffffffff
+// 两种操作分别从相同初始值开始
+mov  w1, w0
+// x1 = 0x00000000ffffffff
+sxtw x2, w0
+// x2 = 0xffffffffffffffff</code></pre>
+<p>MOV 的 W 形式通过写入 w1 清零上半部；SXTW 将一个 32 位值按有符号数扩展到 64 位。它们在低 32 位相同，上半部不同。编译器降低整数转换时，必须知道源类型、目标类型和使用方式。</p>
+<h4>一次算清楚一组立即数</h4>
+<p>以 ADD 的立即数形式为例：它可以表达 0—4095，或将这 12 位数左移 12 位。4096 可以写成 1 左移 12 位；4097 既不在 0—4095 中，也不是 4096 的整数倍，所以不能用同一条 ADD 立即数形式直接表达。这个限制来自编码格式，而不是加法器不会计算 4097。</p>
+<pre><code>// x1 = x0 + 4096
+add x1, x0, #1, lsl #12
+
+// x1 = x0 + 4097，一种可行拆分
+add x1, x0, #1, lsl #12
+add x1, x1, #1</code></pre>
+<p>更大的常量可以先放进寄存器再做寄存器加法。例如 MOVZ 写入一个 16 位片段并清零其他位，MOVK 则保留其他位，只替换选定片段：</p>
+<pre><code>// 构造 x3 = 0x0000000012345678
+movz x3, #0x5678
+movk x3, #0x1234, lsl #16</code></pre>
+<p>第一步得到 0x5678，第二步把第 16—31 位改成 0x1234。完整任意 64 位值可按更多 16 位片段构造，但某些值存在更短的写法。编译器需要结合常量形状、重用次数和目标成本决定方案。</p>
+<h4>把“指令选择”从术语变成具体推理</h4>
+<p>假设 IR 中有乘法 t=a*b 与加法 r=t+c，且都是同宽度无符号整数，结果取低位。若 t 只用于这一次加法，MADD 可以覆盖两个运算节点，并让中间结果不必单独占一个架构寄存器。如果另一个结果还要使用 t，那么只生成 MADD 就丢掉了那个需求；需要保留乘积或寻找其他组合，指令数和寄存器压力都可能改变。</p>
+<p>这正是你已有指令选择知识中的“共享节点不能随意淹没”：机器表达式看起来更紧凑，不代表对整个数据流图都更好。先问语义是否等价，再问中间结果是否仍然需要，最后才评估资源和代码大小。</p>
+<h4>“ISA 不支持”与“这条指令形式不支持”</h4>
+<p>如果某个运算不能直接放入一条指令，可能仍然能用多条指令实现。大常量是操作数形式的问题；大于原生寄存器位宽的整数加法则可能需要低位相加并向高位传递进位。合法化负责把目标无法直接表示的类型与操作，转成目标可表达的序列；指令选择再为合法表达找到机器实现。两者在真实后端中可能交互，不是所有“多条指令”都说明优化失败。</p>
+<p class="note"><strong>跨平台判断：</strong>x86-64 也存在寄存器子视图、立即数范围和指令组合限制，但具体规则不同；RISC-V 也有立即数与扩展问题，但不能把 A64 的 W/X 清零规则直接照搬。可迁移的是分析方法，必须查证的是具体编码与语义。</p>
+
+</section>
+<section id="chapter-02-practice"><h3>自测与推导练习</h3>
+<div class="exercise quiz" id="chapter-02-quiz-2">
+<h4>自测 2 · 如果 x0 的高 32 位原来非零，执行 add w0, w0, #1 后还会保留吗？</h4>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>会保留原来的高 32 位</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>高 32 位会清零</span></label><label class="quiz-option"><input type="radio" name="choice" value="2" data-correct="false"><span>取决于加法是否产生进位</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="chapter-02-quiz-2-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="chapter-02-quiz-2-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不会。结果写入 w0 时会清零 x0 的高 32 位。进一步要区分：32 位无符号结果扩展到 64 位时这样做很自然；需要有符号扩展时还要正确处理符号位，不能把清零当作符号扩展。</p></details>
+</div><div class="exercise quiz" id="chapter-02-worked-2"><h4>纸笔练习 · 先推导，再对照</h4><p>从 x0=0x00000000ffffffff 开始，分别推导 mov w1,w0 与 sxtw x2,w0 的结果。再解释为什么 x0+4097 通常不能用这里介绍的一条 ADD 立即数形式表达。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="chapter-02-worked-2-input">你的推导</label><textarea id="chapter-02-worked-2-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="chapter-02-worked-2-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="chapter-02-worked-2-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>x1=0x00000000ffffffff，x2=0xffffffffffffffff；前者零扩展，后者把低 32 位的符号位扩展。4097 超出未移位的 12 位范围，且不是 4096 的整数倍。检查：将 4097 与 0—4095 以及 n×4096 两组允许值对照。结论只针对这里的 ADD 立即数形式，不代表整个 ISA 无法计算该值。</p></details></div>
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article><article id="chapter-03" class="offline-chapter"><h2>03 · 地址、访存与存储层次</h2><section id="chapter-03-foundation"><h3>先建立基本概念</h3>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h4>先算地址，再理解寻址模式</h4>
+<pre><code>uint64_t f(const uint64_t *a,
+           uint64_t i, uint64_t k) {
+    return a[i] + k;
+}</code></pre>
+<p>每个 uint64_t 占 8 字节，因此元素地址是 a + i × 8。假设参数位于 x0、x1、x2，且 a[i] 是合法访问，一种可行的指令序列是：</p>
+<pre><code>ldr x3, [x0, x1, lsl #3]
+add x0, x3, x2
+ret</code></pre>
+<p><code>lsl #3</code> 表示左移 3 位，即乘 8。这一寻址形式让 LDR 同时表达基址加缩放索引，但不代表硬件中“计算地址”这项工作消失。不同访存指令允许的偏移范围、缩放和写回形式有各自限制，不能任意组合。<a href="#overview-ref-a64">[1]</a></p>
+<h4>load/store 设计意味着什么</h4>
+<p>A64 的普通整数算术主要操作寄存器，读取或写入内存需要访存指令。相较之下，x86-64 的部分算术指令允许一个内存操作数。这是 ISA 表达形式的差别；后者在硬件内部仍须完成访存与计算，不能仅凭汇编行数判断工作量。RISC-V 等也采用 load/store 风格，因此这并非 ARM 独有。</p>
+<h4>缓存和 TLB 解决不同的问题</h4>
+<p>普通用户程序通常使用虚拟地址。TLB 缓存地址翻译，减少反复查页表的成本；数据缓存保存近期使用的内存数据，减少访问更远存储层次的成本。缓存通常以缓存行为单位传输数据，因此连续访问常能利用空间局部性。缓存行大小、容量和命中延迟依具体 CPU 而定。</p>
+<p>对齐描述地址与访问宽度或其他边界的关系。例如地址是 8 的倍数时，可称其按 8 字节对齐。普通 AArch64 内存上的许多访存支持未对齐地址，但不同指令、内存属性和系统设置有约束，跨缓存行或页也可能增加成本；不能推广为“所有访问都必须对齐”或“未对齐完全免费”。</p>
+<h4>编译器能做什么</h4>
+<p>编译器可以折叠地址计算、调整循环访问和尽量保留寄存器中的值，但移动访存必须考虑别名。例如 <code>*p = 1; x = *q;</code> 中，若 p 与 q 可能相同，交换两次访存可能改变 x。别名分析提供合法性信息，缓存模型主要影响收益判断；两者解决不同问题。</p>
+<p class="note"><strong>寄存器溢出：</strong>可同时保留的值多于可分配寄存器时，编译器可能将部分值保存到栈中，需要时重新加载。这称为 spill/reload；它和数值运算溢出不是同一个概念。</p>
+
+
+</section>
+<section id="chapter-03-worked"><h3>逐步推导与硬件原理</h3>
+
+<h4>把 a[i] 的每个数字算出来</h4>
+<p>继续用本章的 f(a,i,k)。设 a 的起始虚拟地址为 0x1000，i=3，k=10，a[3]=7。每个元素 8 字节，所以偏移为 3×8=24，即十六进制 0x18；读取地址是 0x1018。</p>
+<ol><li>进入函数：x0=0x1000，x1=3，x2=10。</li><li>LDR 用 x0+(x1&lt;&lt;3) 形成地址 0x1018，从那里读取 8 字节，把整数 7 放到 x3。</li><li>ADD 把 7+10=17 写入 x0；此时 x0 不再保存 a 的起始地址，而保存返回值。</li><li>RET 返回；a[3] 没被修改，因为序列中没有向该数组的存储。</li></ol>
+<p>若把元素改为 uint32_t，偏移缩放从左移 3 变成左移 2，载入目标常使用 W 寄存器。若返回类型仍是 uint64_t，则零扩展的加载结果可继续进行 64 位加法。若元素改为 int32_t 并要保留负值语义，可能需要 LDRSW 等符号扩展加载，不能仅仅把 x 改成 w 后结束分析。</p>
+<h4>地址与地址指向的内容，必须分开</h4>
+<pre><code>add x3, x0, #24
+// x3 是一个地址；还没有读取该地址的数据
+ldr x4, [x3]
+// x4 是从该地址处加载的 64 位内容</code></pre>
+<p>两行可以在条件合适时合并成 <code>ldr x4, [x0, #24]</code>。合并减少了显式地址计算指令，但没有取消地址形成、地址翻译、缓存查询这些硬件工作。对于全局符号，代码在运行前往往不知道最终装载地址，因此还会看到 PC 相对的地址构造与链接重定位。本阶段只需知道：构造地址与访问对象是两项不同语义，符号地址也未必能用一条立即数装下。</p>
+<h4>缓存行不是 C 数组元素</h4>
+<p>为了说明空间局部性，假设一个教学用系统的缓存行为 64 字节，数组起始地址正好在行边界，元素为 8 字节。那么同一行能容纳 8 个连续元素。顺序读取 a[0] 后，该行被带入，后续 a[1]—a[7] 可能从缓存命中取得。这里的 64 是假设，不是所有 AArch64 处理器的固定规格，命中也受容量、冲突和其他访问影响。</p>
+<p>若每隔很远读取一个元素，即使每次只取 8 字节，也可能让硬件带入整行但只用其中小部分。若还跨越许多虚拟页，就可能同时给 TLB 造成压力。优化因此不能只问“加载了多少字节”，还要问访问顺序、跨度和重用间隔。</p>
+<h4>为什么 TLB miss 不等于缺页</h4>
+<p>TLB 只缓存最近的一部分地址翻译。某个翻译没在 TLB 中，不等于那个虚拟地址无效；硬件或系统可通过页表找到已有映射并填充 TLB。缺页异常则涉及映射不存在、权限不满足等需要系统处理的情况。缓存数据命中、TLB 命中、页映射有效是相关但不同的问题。</p>
+<h4>一段不能任意调换的访存</h4>
+<pre><code>*p = 1;
+x = *q;</code></pre>
+<p>如果 p==q，原顺序读出的 x 是 1；先加载再存储可能读到旧值。别名分析能证明二者不重叠时，才可能解除这项依赖；volatile、原子和其他约束还需另行处理。处理器也有处理访存依赖的机制，但硬件猜测和回滚不等于编译器可以永久改变程序语义。</p>
+<p>寄存器分配产生的栈 spill 本质上也会增加这样的访存。假设一个值刚算出来，立刻存到栈，下一步又读回：即便栈数据通常很热，这些操作仍占用指令、地址形成和加载存储资源。“缓存命中”不是“完全免费”。</p>
+<p class="note"><strong>本章的可迁移模型：</strong>先检查指针有效性和访问宽度，再推导地址与依赖，最后讨论缓存与资源。ISA 的寻址模式决定可怎样编码，微架构决定实际代价，语言语义决定哪些重排合法。</p>
+
+</section>
+<section id="chapter-03-practice"><h3>自测与推导练习</h3>
+<div class="exercise quiz" id="chapter-03-quiz-3">
+<h4>自测 3 · 为什么不能根据出现一条 LDR，就给它标上固定的运行成本？</h4>
+<form hidden novalidate>
+<label class="quiz-label" for="chapter-03-quiz-3-input">写下你的解释</label><textarea id="chapter-03-quiz-3-input" name="explanation" rows="4" placeholder="先用自己的话解释，再对照参考答案。"></textarea><p class="quiz-hint">解释题供自行对照，不自动评分。输入仅留在当前页面，刷新或关闭后不保证保留。</p>
+<div class="quiz-actions"><button type="submit" aria-controls="chapter-03-quiz-3-answer" aria-expanded="false">查看参考答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="chapter-03-quiz-3-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>数据可能命中不同级缓存，也可能需要地址翻译或等待前面的存储与依赖。延迟还可能被其他独立工作覆盖。具体成本依 CPU、数据位置和上下文而定；汇编能说明有一次加载，却不能独自说明本次运行耗时。</p></details>
+</div><div class="exercise quiz" id="chapter-03-worked-3"><h4>纸笔练习 · 先推导，再对照</h4><p>输入：a=0x2000，uint64_t 元素，i=5，k=9，a[5]=12。求加载地址和返回结果；若改为 uint32_t，保持 i=5，地址如何变化？</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="chapter-03-worked-3-input">你的推导</label><textarea id="chapter-03-worked-3-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="chapter-03-worked-3-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="chapter-03-worked-3-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>64 位元素偏移 5×8=40=0x28，加载地址 0x2028，结果 12+9=21。32 位元素偏移 5×4=20=0x14，地址为 0x2014。检查：先用字节大小独立算地址，再对照移位 3 或移位 2 的寻址表达。这里假设访问有效；无法由这些数字判断缓存是否命中。</p></details></div>
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article><article id="chapter-04" class="offline-chapter"><h2>04 · 控制流、函数调用与栈</h2><section id="chapter-04-foundation"><h3>先建立基本概念</h3>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h4>条件是怎样影响执行的</h4>
+<p>条件码 NZCV 分别记录负、零、进位和有符号溢出等状态。CMP 可理解为执行减法比较但丢弃算术结果；它是 SUBS 的别名。某些分支使用条件码，CBZ/CBNZ 则直接测试寄存器是否为零。普通 ADD 不更新条件码，ADDS 才更新。<a href="#overview-ref-a64">[1]</a></p>
+<pre><code>// 无符号：return a &lt; b ? a : b;
+cmp  x0, x1
+csel x0, x0, x1, lo
+ret</code></pre>
+<p>LO 表示无符号“小于”条件。若比较有符号整数，应使用对应的有符号条件。条件选择能避免一次控制流分支，但并不自动更快：它会引入数据依赖；分支若容易预测也可能很好。若两个分支包含不能随意执行的操作，例如可能无效的指针读取，就不能简单地把两侧都算出来再选择。</p>
+<h4>调用为什么需要保存值</h4>
+<p>BL 跳转到被调用函数，并将返回地址写入 x30（常称 LR）；RET 通常使用 x30 中的地址返回。函数若进一步执行 BL，就会覆盖自己的返回地址，因此通常需要先妥善保存它；尾调用等情况可以采用不同路径。</p>
+<p>在常见 AAPCS64 普通整数调用中，前几个整数或指针参数使用 x0—x7，单个普通整数结果通常在 x0；x19—x29 属于被调用者保存寄存器。复合类型、浮点参数和其他调用形式有额外规则，本阶段不展开。具体平台还可能补充约定，不能把某一种系统的全部规则当作 ISA。<a href="#overview-ref-abi">[3]</a></p>
+<dl><dt>caller-saved</dt><dd>调用者不能指望这些寄存器跨调用保留原值。如果一个值调用后还需要，就要换位置或保存它。</dd><dt>callee-saved</dt><dd>被调用者如果使用这些寄存器，就要负责在返回前恢复调用者原来的值。不是每个函数都必须无条件保存全部寄存器。</dd></dl>
+<h4>栈帧不是局部变量清单</h4>
+<p>栈通常容纳需要内存位置的局部对象、保存的寄存器和溢出值。一个局部变量可能完全在寄存器中，也可能被优化掉。SP 管理栈顶；AAPCS64 对栈有约束，包括公共接口处 16 字节对齐。帧指针是否使用以及帧记录要求还受平台和编译选项影响。</p>
+<p class="note"><strong>编译器联系：</strong>调用降低决定参数与返回值的位置；寄存器分配考虑调用造成的寄存器破坏；序言和尾声负责必要的栈空间及保存恢复。函数边界因此也是机器资源的约束边界。</p>
+
+
+</section>
+<section id="chapter-04-worked"><h3>逐步推导与硬件原理</h3>
+
+<h4>从 if 到两条执行路径</h4>
+<p>先看无符号最小值函数。CMP 更新比较所需的条件码，B.LO 在无符号“小于”时跳转。标签 .Lkeep_a 表示代码位置，不是变量或一条指令。</p>
+<pre><code>// uint64_t min_u(uint64_t a, uint64_t b)
+min_u:
+    cmp  x0, x1
+    b.lo .Lkeep_a
+    mov  x0, x1
+.Lkeep_a:
+    ret</code></pre>
+<p>当 a=3、b=8 时分支成立，跳过 MOV，x0 保持 3；当 a=9、b=4 时分支不成立，执行 MOV 将 x0 改成 4。上文的 CSEL 版本让两条控制路径变成一次数据选择。它没有分支预测失败问题，但选择结果仍然依赖比较结果。若两边的候选值需要复杂计算，收益还要把候选值的产生计入。</p>
+<p>有符号比较与无符号比较不能混用。例如同一个 64 位全 1 比特串，按有符号解释是 -1，按无符号解释则是最大值。分别与 1 比较，“更小”会得到相反答案。CMP 本身可相同，后续条件的解释不同。</p>
+<h4>完整走一遍跨函数调用</h4>
+<pre><code>// 参数和结果均为 uint64_t
+// uint64_t f(uint64_t a, uint64_t b) {
+//     return g(a) + b;
+// }
+// 简化的 AAPCS64 示例，不含平台安全插桩
+f:
+    stp x29, x30, [sp, #-32]!
+    mov x29, sp
+    str x19, [sp, #16]
+    mov x19, x1
+    bl  g
+    add x0, x0, x19
+    ldr x19, [sp, #16]
+    ldp x29, x30, [sp], #32
+    ret</code></pre>
+<p>这里的重点不是记住固定模板，而是理解每条保存为何出现。BL 会覆盖 x30；g 也可以破坏 x1，所以 b 不能直接留在 x1 等待调用后使用。把 b 放进 x19，利用的是被调用者保存规则：g 必须保留 f 放进去的 x19。但 f 自己也有调用者，所以 f 在改写 x19 前，又必须保存其原值。</p>
+<ol><li><code>[sp, #-32]!</code> 是前索引写回：先把 SP 减 32，在新 SP 处保存 x29 与 x30。STP 按两个 8 字节槽写入，分配的 32 字节还留有其他空间。</li><li>x29 指向当前栈帧；原 x19 存在 SP+16。分配量取 32 而非 24，以维持这里需要的 16 字节对齐。</li><li>g 收到 x0 中的 a，返回时 x0 中是 g(a)。x19 中的 b 必须仍在。</li><li>ADD 算出最终结果。先恢复 x19，再恢复 x29/x30，并把 SP 加回 32。</li><li>RET 使用恢复后的 x30，回到 f 的调用者；若没保存原返回地址，就可能返回到 f 内部错误的位置。</li></ol>
+<p>后索引 <code>[sp], #32</code> 表示先使用当前 SP 加载，再调整 SP。例子省略目标文件、展开信息、栈保护和指针认证等平台细节，不是可以直接替代所有系统函数序言的通用模板。</p>
+<h4>用具体数值检查“谁负责恢复谁”</h4>
+<p>设入口 a=5、b=7，调用者的 x19=99，SP=0x8000。分配后 SP=0x7fe0；0x7ff0 存下 99；x19 改成 7。假设 g(5)=10，返回后 ADD 得到 17。恢复后，f 的调用者得到 x0=17，同时 x19 仍是 99，SP 仍是 0x8000。返回值改变与调用者保存状态的恢复，是两件同时需要满足的事情。</p>
+<h4>活跃区间让调用约定变成分配约束</h4>
+<p>一个值从定义到最后一次需要它的使用之间，称为活跃范围的基本直觉。在例子里，b 在调用 g 的前后都需要，因此“跨调用活跃”。编译器可以选择被调用者保存寄存器，也可以保存到栈，某些情况下还可重算。使用被调用者保存寄存器会增加序言尾声的成本；若循环里调用很多次，这个一次保存的代价又可能更划算。</p>
+<p class="note"><strong>平台边界：</strong>链接寄存器和分支指令是 ISA；参数传递、保存责任和栈约束是 ABI；分支预测与返回预测是微架构。跨平台编译时三层都要分别处理。</p>
+
+</section>
+<section id="chapter-04-practice"><h3>自测与推导练习</h3>
+<div class="exercise quiz" id="chapter-04-quiz-4">
+<h4>自测 4 · 为什么一个不调用其他函数的短函数，可能只有几条计算指令和 RET？</h4>
+<form hidden novalidate>
+<label class="quiz-label" for="chapter-04-quiz-4-input">写下你的解释</label><textarea id="chapter-04-quiz-4-input" name="explanation" rows="4" placeholder="先用自己的话解释，再对照参考答案。"></textarea><p class="quiz-hint">解释题供自行对照，不自动评分。输入仅留在当前页面，刷新或关闭后不保证保留。</p>
+<div class="quiz-actions"><button type="submit" aria-controls="chapter-04-quiz-4-answer" aria-expanded="false">查看参考答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="chapter-04-quiz-4-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>它可能只使用参数寄存器和临时寄存器，没有必须占用栈内存的对象，也无须保存被调用者保存寄存器。没有嵌套调用时，x30 中的返回地址也可能直接使用。因此源代码有局部变量，不代表一定要建立栈帧。</p></details>
+</div><div class="exercise quiz" id="chapter-04-worked-4"><h4>纸笔练习 · 先推导，再对照</h4><p>使用正文 f 调用 g 的示例：入口 SP=0x8000，x19=99，a=5，b=7，g(5)=10。写出分配后的 SP、保存原 x19 的地址，以及返回时 x0、x19、SP。解释为何只保存 x30 仍不够。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="chapter-04-worked-4-input">你的推导</label><textarea id="chapter-04-worked-4-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="chapter-04-worked-4-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="chapter-04-worked-4-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>分配后 SP=0x7fe0，保存原 x19 的地址为 0x7ff0；返回时 x0=17、x19=99、SP=0x8000。只保存 x30 能保住返回地址，却没有保证 b 跨调用保留：x1 可能被 g 破坏；若用 x19 保存 b，还必须恢复调用者原来的 x19。检查：对每次写入列出谁的旧状态必须恢复。例子不包含真实平台的安全插桩。</p></details></div>
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article><article id="chapter-05" class="offline-chapter"><h2>05 · 流水线、乱序与性能判断</h2><section id="chapter-05-foundation"><h3>先建立基本概念</h3>
+
+<p class="meta">建议 2—3 小时 · 先理解因果，再记指令</p>
+
+<h4>延迟和吞吐不是一回事</h4>
+<p>延迟关注一次运算的输入就绪后，其结果多久可被依赖者使用；吞吐关注独立运算能以多快的速度持续进入或完成执行。假设某个理想化运算延迟为 4 周期、每周期可启动 1 次，那么四个相互依赖的运算不能像四个独立运算那样重叠。这里的数字只用于推理，不是任何 CPU 的实测参数。</p>
+<pre><code>// 一条长依赖链
+s += a[0];
+s += a[1];
+s += a[2];
+s += a[3];
+
+// 多条相对独立的链，最后合并
+s0 += a[0]; s1 += a[1];
+s2 += a[2]; s3 += a[3];
+s = s0 + s1 + s2 + s3;</code></pre>
+<p>多个累加器能暴露并行性，但需要更多寄存器，还可能增加代码与最终合并成本。无符号整数求和可以按模运算讨论这样的重组；浮点加法一般不满足结合律，改变分组可能改变舍入结果，不能只看硬件收益。</p>
+<h4>乱序、重命名和推测如何配合</h4>
+<p>乱序 CPU 在操作数就绪且资源可用时，可以提前执行后面的独立指令。寄存器重命名把架构寄存器映射到内部物理寄存器，消除仅因复用名字产生的部分假依赖；它不能消除“下一步确实需要上一步结果”的真依赖。</p>
+<p>分支预测让 CPU 在条件结果明确前选择路径并推测执行。预测错时，错误路径的工作需要被取消并恢复正确执行；部分微架构状态可能已变化，但错误路径不能像正常提交那样留下架构结果。预测质量、恢复代价和执行资源都属于具体实现。</p>
+<h4>硬件会调度，编译器为什么还要调度</h4>
+<p>硬件的观察窗口和资源有限。编译器可以在更大的代码范围内变换、展开循环或改变计算形状，让独立工作更容易进入窗口；它也必须控制寄存器压力与代码体积。反过来，编译器不能提前知道所有缓存命中、分支结果和运行时地址，硬件仍需动态处理。</p>
+<p>ISA 限制“哪些序列合法”，微架构决定“哪些序列可能更合算”。同样一条复杂指令可能占用不同执行资源，或者在不同 CPU 上有不同延迟；更少指令、更多并行、更多寄存器之间都存在取舍。Apple、Cortex、Neoverse 等不是一个统一的性能模型。</p>
+<p class="note"><strong>与 LLVM 的联系：</strong>指令选择、机器指令组合、调度和寄存器分配共同影响代码质量；实际流水线包含多个阶段，调度也可能发生在寄存器分配前后。不要把一个简化流程图当作所有目标的固定 pass 顺序。<a href="#overview-ref-llvm">[4]</a></p>
+
+
+</section>
+<section id="chapter-05-worked"><h3>逐步推导与硬件原理</h3>
+
+<h4>先用一个假想处理器算时间</h4>
+<p>设一种算术指令延迟为 4 周期，每周期最多启动一条，并假设操作数读取、结果转发和其他资源都不额外限制。四条依赖链上的指令最早分别在第 0、4、8、12 周期启动，最后结果在第 16 周期就绪。四条彼此独立的指令可在第 0、1、2、3 周期启动，最后结果在第 7 周期就绪。</p>
+<pre><code>依赖链： A ──4──&gt; B ──4──&gt; C ──4──&gt; D
+独立项： A、B、C、D 可以相互重叠
+
+以上是教学模型，不是某颗芯片的测试结果。</code></pre>
+<p>“每周期启动一条”描述吞吐能力，不意味着每条只用一周期。流水线可以让不同运算占据不同阶段。若 CPU 有更多执行通道，独立项还可能更快；若译码、加载或提交成为瓶颈，则仅增加算术资源未必有效。</p>
+<h4>真依赖、反依赖与输出依赖</h4>
+<pre><code>add x0, x1, x2
+mul x3, x0, x4
+mov x0, x5</code></pre>
+<p>第二条要读第一条的 x0，这是读后写依赖（RAW）：没有算出第一条结果，就不能正确完成第二条。第三条写 x0，但不能让第二条误读到新值，这是写后读问题（WAR，也称反依赖）。第一条和第三条都写 x0，还涉及写后写（WAW，也称输出依赖）。后两类主要来自名字复用。</p>
+<p>重命名可以给第一条的新 x0 分配内部位置 P10，让第二条读取 P10；再给第三条的新 x0 分配 P11。两次写不同内部位置，第二条仍能取到正确的旧版本。RAW 依赖仍存在：P10 的值必须真正算出来。P10/P11 是解释用名字，并不是 A64 软件可直接编码的寄存器。</p>
+<h4>乱序执行不是任意重排文本</h4>
+<p>许多高性能实现会维护按程序顺序进入的指令窗口，按就绪情况发射，按架构要求提交。后面的独立计算可以先完成，但前面未决的异常、分支和资源限制会影响它能前进多远。一次长延迟加载若阻塞链上工作，CPU 可以寻找其他独立工作；如果窗口里全是依赖该加载的指令，乱序也无从创造并行。</p>
+<p>访存还需要加载/存储队列等机制处理可能相同的地址、转发和顺序约束。CPU 可以对未知依赖进行预测，并在发现错误后恢复；编译器输出的程序则不能靠“也许地址不同”违反语言语义。</p>
+<h4>重新审视多个累加器</h4>
+<p>把长求和拆成四条链，意味着同时保留四个部分和。对于足够长、适合重组的无符号整数循环，这可能缩短关键依赖；但如果原来瓶颈在读取数据，增加累加器未必有收益。若增加的活跃值造成 spill，额外访存还可能抵消收益。尾部处理、最后合并和指令缓存压力都不能忽略。</p>
+<p>对于浮点数，不能把数学实数的结合律直接套到有限精度。一个小模型：当 a 很大、b=-a、c 很小时，(a+b)+c 可能保留 c，而 a+(b+c) 中 c 可能先被舍入丢掉。是否允许重组取决于语言、IR 与编译选项所允许的数值行为，不是只由硬件吞吐决定。</p>
+<h4>指令数、关键路径、资源三种视角</h4>
+<ul><li><strong>指令数：</strong>影响取指、译码和代码体积，但不同指令内部工作量可以不同。</li><li><strong>关键路径：</strong>最长的真依赖链约束结果最早就绪时间，更多执行单元不能直接消除它。</li><li><strong>资源占用：</strong>大量互不依赖的加载也可能把加载通道或内存带宽用满，短依赖链并不保证快。</li></ul>
+<p>LLVM 目标描述里的调度模型是在这些维度上对具体 CPU 做近似建模。模型不是运行时全部状态的模拟器，却能帮助编译器避免明显的资源与延迟问题。同一 ISA 在不同 CPU 上需要不同代价评估，正是“架构等价但优化策略不同”的来源。</p>
+<p class="note"><strong>读汇编时的实用顺序：</strong>先确认语义，再画真依赖，再数加载存储与关键资源，最后查看具体 CPU 的资料。只有需要判断实际收益时，才设计性能实验；此处不要求在手机上跑基准。</p>
+
+</section>
+<section id="chapter-05-practice"><h3>自测与推导练习</h3>
+<div class="exercise quiz" id="chapter-05-quiz-5">
+<h4>自测 5 · 寄存器重命名能否解决编译器寄存器不足造成的所有 spill？</h4>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>能，内部物理寄存器更多就能避免全部 spill</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>不能，硬件重命名不会增加软件可命名的架构寄存器</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="chapter-05-quiz-5-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="chapter-05-quiz-5-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不能。硬件重命名解决的是执行期间的名字复用和相关依赖；编译器必须用 ISA 可命名的寄存器表达程序状态。已生成的栈加载和存储仍然存在。物理寄存器多，不等于软件突然拥有更多架构寄存器。</p></details>
+</div><div class="exercise quiz" id="chapter-05-worked-5"><h4>纸笔练习 · 先推导，再对照</h4><p>教学模型：运算延迟 4 周期，每周期可启动 1 条，四条运算分别是依赖链或完全独立。求最后结果最早就绪时间，并说出两个真实 CPU 中可能破坏该估计的因素。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="chapter-05-worked-5-input">你的推导</label><textarea id="chapter-05-worked-5-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="chapter-05-worked-5-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="chapter-05-worked-5-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>依赖链在 0、4、8、12 周期启动，最后在 16 就绪；独立项在 0、1、2、3 启动，最后在 7 就绪。检查方法是给每条操作列输入就绪、资源可用、结果就绪三个时间。真实因素例如加载未命中、发射资源冲突、操作数未就绪、窗口容量或分支恢复；这是算术教学模型，不是性能测量。</p></details></div>
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article><article id="chapter-06" class="offline-chapter"><h2>06 · 内存顺序与向量计算</h2><section id="chapter-06-foundation"><h3>先建立基本概念</h3>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h4>单线程正确，不等于其他核心按同样顺序观察</h4>
+<p>区分三件事：编译器改变指令排列、CPU 内部改变执行时机、其他核心观察到访存效果的顺序。它们有关联，但不能合成一个“乱序”。缓存一致性主要约束同一内存位置的写入如何被各核心一致看待；内存一致性模型还约束不同位置的访问之间允许哪些顺序与结果。</p>
+<p>AArch64 使用弱内存顺序模型；常见普通可缓存内存上的 x86-64 顺序约束更强，但这不代表 x86 没有乱序执行，也不代表它上的 C++ 并发程序不需要原子与同步。ISA 内存模型与语言内存模型之间需要编译器正确映射。<a href="#overview-ref-order">[5]</a></p>
+<h4>用发布数据理解 acquire/release</h4>
+<pre><code>// C++ 示意：flag 是 std::atomic&lt;bool&gt;
+// 初始 false；payload 只由生产者写一次
+// 生产者
+payload = 42;
+flag.store(true, std::memory_order_release);
+
+// 消费者
+if (flag.load(std::memory_order_acquire)) {
+    use(payload);
+}</code></pre>
+<p>在这个限定场景里，如果 acquire 读到该 release 写入的 true，就建立同步，使先前写入的 payload 可以被消费者正确使用。若 flag 是普通变量，这段代码不能借助“处理器应该按顺序”来保证正确，还会涉及语言层的数据竞争。</p>
+<p>A64 提供 LDAR/STLR 这类带 acquire/release 语义的访存，以及 DMB 等屏障。具体 C++ 原子操作如何降低，还依赖目标特性、类型和编译器实现。普通 LDR/STR 不会自动提供所有所需同步；DMB、DSB、ISB 也不是可以随意互换的“万能刷新”。本阶段理解目的即可，暂不背屏障类型。</p>
+<h4>向量是数据并行，不是另一种线程</h4>
+<p>SIMD 用一条指令对多个数据通道执行同类操作。AArch64 的 Advanced SIMD（常称 Neon）使用固定宽度寄存器和通道布局：例如一个 128 位向量可容纳 4 个 32 位整数。SVE 则引入可伸缩向量和谓词，允许代码围绕运行时向量长度组织循环。支持哪些扩展、向量长度是多少，要看目标，不能从“arm64”三个字推断。<a href="#overview-ref-vector">[6]</a></p>
+<p>数组相加 <code>c[i] = a[i] + b[i]</code> 很适合说明向量化，但编译器仍要考虑数组是否重叠、循环长度、尾部元素、对齐和运算语义。SIMD 是跨平台概念；Neon、SVE 是 Arm 的具体体系，x86 的 SSE/AVX 则是其他具体实现。</p>
+<p class="note"><strong>本阶段的边界：</strong>先知道并发顺序与向量特性会影响优化合法性和指令选择。原子重试循环、屏障域、SVE 指令细节与完整向量化算法留给后续专题。</p>
+
+
+</section>
+<section id="chapter-06-worked"><h3>逐步推导与硬件原理</h3>
+
+<h4>为什么一个核心先写数据，另一个核心仍需要同步</h4>
+<p>把执行想成“先算完就立刻对所有核心可见”，容易忽略存储缓冲、缓存一致性通信和不同地址传播之间的约束。一个核心可以先把写操作放入缓冲，再继续执行；其他核心何时能够观察到不同地址的写入，取决于架构内存模型与同步操作。不能仅凭源代码先后或反汇编先后推出跨核心观察顺序。</p>
+<p>这也不是“把缓存刷新干净”一个动作就能概括的问题。缓存一致性保证围绕某个位置的规则，acquire/release 则用于建立访问之间的顺序与同步关系。屏障本身也不等于锁，不会自动让一段读改写序列变成不可分割的原子操作。</p>
+<h4>发布例子的完整语义前提</h4>
+<pre><code>#include &lt;atomic&gt;
+int payload = 0;
+std::atomic&lt;bool&gt; ready{false};
+
+void produce() {
+    payload = 42;
+    ready.store(true, std::memory_order_release);
+}
+
+// consume 和 produce 可由不同线程调用
+// 假设只有一次发布，没有后续改写 payload
+int consume() {
+    if (ready.load(std::memory_order_acquire))
+        return payload;
+    return -1;
+}</code></pre>
+<p>设消费者读到 true，且这个 true 来自上面的 release 存储。生产者中的 payload 写入先于 release，release 与读取它的 acquire 建立同步，acquire 又先于消费者的 payload 读取，因此 payload 的写入先发生于读取。这个关系允许消费者安全取得 42。若消费者看到 false，它直接返回 -1，不读取 payload。</p>
+<p>如果生产者之后又不经同步地改写 payload，或者有其他未协调写入，原推理就不再足够。若将 ready 改为普通 bool，即使你在某次 x86 运行中碰巧看到 42，也不能证明 C++ 程序正确。若只改成 relaxed 原子，则 ready 自身的访问是原子的，但没有建立上述发布数据所需的同步关系。</p>
+<h4>原子读取、原子读改写与屏障分开理解</h4>
+<p>原子读取保证这次读取具有相应原子语义；原子读改写把“读取旧值并更新”的整个操作作为原子事件。对于一个共享计数器，普通加载、加一、存储组成三条指令，不因每次单独访存具有某种原子性就变成整体原子加一。</p>
+<pre><code>// 不是原子递增；两线程可能丢失更新
+ldr x1, [x0]
+add x1, x1, #1
+str x1, [x0]</code></pre>
+<p>两个线程都可能读到 7，各自写回 8，最后只增加一次。编译器降低原子 fetch_add 时可能使用独占访问重试序列，或在目标支持时选择 LSE 的原子指令；内存顺序还影响所选变体。这里先识别“不可分割的更新”和“更新与其他访存的顺序”是两个维度，不要求背完整矩阵。</p>
+<h4>把四个数组元素放进一条向量指令</h4>
+<p>假设 A、B、C 分别有至少四个 uint32_t 元素，存储互不重叠，指针对应可访问内存；不考虑并发读写。令 x0、x1、x2 分别指向它们：</p>
+<pre><code>ld1 {v0.4s}, [x0]
+ld1 {v1.4s}, [x1]
+add v2.4s, v0.4s, v1.4s
+st1 {v2.4s}, [x2]</code></pre>
+<p><code>.4s</code> 表示四个 32 位通道，不表示“有符号”这一语义。令 A=[1,2,3,4]、B=[10,20,30,40]，两次 LD1 载入四个元素，ADD 分别计算同位置的通道，最后存储 C=[11,22,33,44]。每个通道独立，不是把 128 位当作一个大整数加法并跨通道传递进位。</p>
+<p>如果循环只有 6 个元素，做完四个后还剩两个，不能为了省事无条件越界读取额外元素。固定宽度向量循环可用标量尾部或其他安全方案；SVE 的谓词让程序显式描述哪些通道有效，并可围绕向量长度组织循环。可伸缩设计是具体 ISA 特性，尾部处理与边界安全则是通用编译问题。</p>
+<h4>为什么编译器不总能把循环向量化</h4>
+<p>看 <code>a[i] = a[i-1] + 1</code>：这一轮的读取可能需要上一轮刚写的结果，它带有跨迭代依赖，不能套用“独立四个通道相加”的简单模板。某些递推可用专门变换处理，但需要额外证明。数组是否别名、浮点是否允许重组、异常与访存是否安全，同样影响向量化是否合法。</p>
+<p class="note"><strong>本章连接：</strong>并发同步与 SIMD 表面不同，却都提醒我们：优化必须先保留程序承诺的语义。AArch64 的指令与扩展决定实现手段，具体处理器决定成本；“更并行”不是绕过合法性证明的理由。</p>
+
+</section>
+<section id="chapter-06-practice"><h3>自测与推导练习</h3>
+<div class="exercise quiz" id="chapter-06-quiz-6">
+<h4>自测 6 · 如果程序使用了 SIMD，是否意味着使用了多个 CPU 核心？</h4>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>意味着，每个向量通道都由不同核心执行</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>不意味着，一个核心内部就可以执行 SIMD</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="chapter-06-quiz-6-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="chapter-06-quiz-6-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不意味着。一个核心内部就可以执行向量指令，对多个通道并行操作。多核线程并行是另一维度，二者还可以结合。类似地，CPU 内部指令级并行也不等同于 SIMD 或多线程。</p></details>
+</div><div class="exercise quiz" id="chapter-06-worked-6"><h4>纸笔练习 · 先推导，再对照</h4><p>两线程用普通 LDR/ADD/STR 对初值 7 的同一个计数器递增，各做一次，列出最后得到 8 的交错；再计算向量 [1,2,3,4] 与 [10,20,30,40] 相加结果。说明两例中的并行有何不同。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="chapter-06-worked-6-input">你的推导</label><textarea id="chapter-06-worked-6-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="chapter-06-worked-6-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="chapter-06-worked-6-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>一种交错：线程 A 读 7，线程 B 读 7，A 算 8 并写回，B 也算 8 并写回，最终 8。这说明多条操作不自动组成原子读改写；语言层还必须避免普通共享变量的数据竞争。向量结果为 [11,22,33,44]，表示单条指令的独立通道计算，不要求四个 CPU 核心。纸笔交错用于解释风险，不是可据以定义有数据竞争 C++ 程序行为的语言模型。</p></details></div>
+</section>
+<p class="back"><a href="#contents">返回全书目录 ↑</a></p></article></main>
+<footer>由专题正文导出 · 单文件可独立复制 · 外部资料仅供延伸阅读</footer>
+<script>
+
+(function () {
+  'use strict';
+  document.querySelectorAll('.quiz').forEach(function (quiz) {
+    var form = quiz.querySelector('form');
+    var answer = quiz.querySelector('details');
+    var status = quiz.querySelector('.quiz-status');
+    var submit = form.querySelector('[type="submit"]');
+    var explanation = form.querySelector('textarea');
+    function clearFeedback() {
+      answer.hidden = true;
+      answer.open = false;
+      status.textContent = '';
+      submit.setAttribute('aria-expanded', 'false');
+    }
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      clearFeedback();
+      var selected = form.querySelector('input:checked');
+      if (explanation ? !explanation.value.trim() : !selected) {
+        status.textContent = explanation ? '请先写下你的解释，再查看参考答案。' : '请先选择一个答案。';
+        (explanation || form.querySelector('input')).focus();
+        return;
+      }
+      status.textContent = explanation
+        ? '参考答案已展开，请对照你的解释；本题不自动评分。'
+        : selected.dataset.correct === 'true'
+          ? '选择正确。请继续阅读原因。'
+          : '这次选择不正确，请对照下面的解释。';
+      answer.hidden = false;
+      answer.open = true;
+      submit.setAttribute('aria-expanded', 'true');
+    });
+    form.addEventListener('input', clearFeedback);
+    form.addEventListener('change', clearFeedback);
+    form.addEventListener('reset', function () {
+      clearFeedback();
+      (explanation || form.querySelector('input')).focus();
+    });
+    clearFeedback();
+    quiz.classList.add('enhanced');
+    form.hidden = false;
+  });
+}());
+
+</script>
+</body></html>

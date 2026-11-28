@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 前沿日报｜2026-11-18</title><link rel="stylesheet" href="../../assets/reading.css"></head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-18</h1><p>设备循环、图合成与外部资源调度</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<p>优先读 <a href="#tpu-rl">小模型 RL 的系统优化</a>：设备循环、attention 分块和缓存生命周期，比“107 倍”这个总数更有长期价值。<a href="#mojo-graphs">MAX 图合成讲义</a>将编译器与 runtime 接起来，<a href="#slurm-hres">Slurm HRES</a>则展示外部资源如何进入调度。正在使用 HF 推理接口时，先检查<a href="#hf-routing">路由迁移的密钥与缓存契约</a>。</p></section>
+<section id="industry">
+<h2>业界进展</h2>
+<article aria-labelledby="hf-routing">
+<h3 id="hf-routing">Hugging Face 更换语言模型路由：重试、缓存与自带密钥的契约变化</h3>
+<p class="meta">质量 B｜重要性高｜个人价值高｜立即学习，1～3 小时</p>
+<p>官方 11 月 16 日宣布，Inference Providers 的语言模型请求改由 OpenRouter 路由，按实时价格、速度与可靠性选供应商，失败时在同一次调用内尝试其他供应商。HF token 与既有接口继续使用，提供 Chat Completions、Responses 和 Messages 兼容入口；图像、视频与音频生成仍走原来的 HF 路径。这是服务交付链路变化，并非底层模型能力升级。<a href="https://huggingface.co/blog/openrouter">官方发布与迁移条件</a>。</p>
+<p>兼容性最值得先核：语言模型不再支持自带供应商 API key，统一计入 HF 账户或组织账单；仍可指定 <code>model:provider</code>，或在设置中排除供应商。默认路由追求综合性价比，<code>:fastest</code> 与 <code>:cheapest</code> 是不同策略。跨轮缓存依赖供应商一致性；官方指南要求每个会话发送稳定 UUID 的 <code>X-HF-Session-Id</code>，并从 <code>cached_tokens</code> 核实际命中。路由故障转移后不能假定原缓存仍在。<a href="https://huggingface.co/docs/inference-providers/prompt-caching">缓存指南</a>。</p>
+<p>发布文引用 TTFT 改善 16.9%、吞吐提高 16.3%、容量错误减少 46%，来源是 OpenRouter 10 月 28 日披露的路由实验，并非本次 HF 迁移后的独立测量。原实验为一周、逾 2,400 万请求的 switchback 设计，同时平均成本上升约 6%；它衡量路由策略的取舍，不能保证单个应用同幅受益。当前值得检查已有调用是否依赖自带密钥、供应商约束与会话缓存，再用自己的工具调用成功率、尾延迟和账单做对照。<a href="https://openrouter.ai/blog/announcements/how-we-rebuilt-provider-routing/">原始实验方法与结果</a>。</p>
+</article>
+<p><strong>日期订正：</strong>11 月 17 日日报所述嵌入式外部评估，<a href="https://openai.com/index/our-first-phase-of-embedded-assessments/">官方原页</a>现标注为 11 月 16 日；此前写作 11 月 13 日的日期应以此订正。四家机构的访问范围与披露约束这一判断不变。</p>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<article aria-labelledby="tpu-rl">
+<h3 id="tpu-rl">小模型 RL 的系统瓶颈：从逐 token 调度转向设备循环与明确的缓存生命周期</h3>
+<p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p>此前漏报，原始发布于 11 月 12 日。vLLM／Meta 团队以 Qwen3-0.6B、64 芯片 TPU v7、同步 GRPO 展示跨 MaxText、Tunix、vLLM TPU、XLA 与 Pallas 的优化。公开代理任务使用数学提示，模拟小模型、长生成、高并发的系统形状；它不公开 Meta 的广告数据，也不证明推荐业务收益。每步 256 个提示各生成八次，最大回答长度始终为 8,192 token。最值得学的是完整 rollout→奖励→训练→权重同步的关键路径，而非仅看 decode tokens/s。<a href="https://vllm.ai/blog/2026-11-12-rl-small-dense-tpu-v7">完整技术复盘</a>。</p>
+<p>“107 倍”比较约 6,000 秒的未调优起点与最快约 56 秒的稳态步骤，不能全部归因于内核改进。配置与 mesh 调整后，团队先得到 616 秒的受控基线；Continue Decode 将其降至 369 秒，再结合 attention 分块与 EOS 检查调整到 299 秒。最终作者报告中位数 57.9 秒、p10 55.7 秒；另一个公开 recipe 的 18 个有效步骤中位数为 56.94 秒。后期还将提示上限从 16K 改为 4K、数据切至 OpenMathInstruct-2，虽然实际提示较短，预留 KV 容量和软件构建仍发生变化。因此后半段阶梯不是所有条件固定的单变量实验。</p>
+<p>第一条可迁移思路是摊薄协调成本。0.6B 模型每层矩阵工作较少，逐 token 返回 Python scheduler 的固定开销会压过设备计算；编译后的多步 XLA 循环让设备持续工作。RPA v3 再把 HBM 读取块与 VMEM 计算块分开，使大块传输和较小计算 tile 可以流水重叠。作者在 TP4 阶段用 16K／4K 分块，单项 decode 吞吐从约 64.9K 到 96.3K；最终 TP1 配置改用 2K decode 块，不能照搬早期最优值。环境变量在调用层转成 kernel 参数，空配置保留原启发式路径。<a href="https://github.com/vllm-project/tpu-inference/pull/3102">分块接口与测试</a>。</p>
+<p>第二条是区分逻辑失效与物理释放。策略更新后旧 KV 必须不可读，但不一定要删除整块显存再分配。Tunix 的可选路径保留物理池，同时重置 prefix 映射并刷新状态引用；它默认仍执行原来的释放路径，只有权重重分片不依赖这块空闲显存时才适合关闭释放。早期 TP4 的 setup 约 37→3 秒与最终配置的整步中位数 60.3→57.9 秒是不同口径。EOS 检查也有同样的语义约束：减少检查不能丢失逐序列终止边界，最终配置依赖 masking，且要求同步 host scheduling。<a href="https://github.com/google/tunix/pull/2231">缓存更新实现</a>。</p>
+<p>失败证据同样值得保留：权重 INT8 没有明显 decode 收益，FP8 KV 容量翻倍却未带来同比降时；共享前缀 cascade 对朴素 JAX 有优势，对实际生产 RPA 则没有净收益。它们说明优化必须对准当前关键路径，并与真实优化基线比较。文章还坦承若干阶段同时落地多项变化、部分增益未隔离；20 步性能测量也不能代替长期训练收敛、跨模型或跨硬件质量验证。</p>
+<p>可复现入口在 <a href="https://github.com/AI-Hypercomputer/tpu-recipes/pull/387">11 月 13 日合入的 recipe</a>。当前 README 固定 MaxText <code>c28166ca7</code>，并要求调整三项后训练依赖的 pin；不能把文章列出的另一组版本与这套配方混用。读数应取 TensorBoard 的 <code>perf/train/global_step_time</code>，排除前两步并要求 n=18；日志中的 PHASETIME 不含权重同步，不能替代整步时间。公开脚本和实现支持限定的系统优化结论，故评 A／M1，仍不属于独立复现。建议先用半天串起 device loop、RPA 参数与 KV 更新分支，再用另一半天审计计时边界和版本检查；无需为了学习先租用 64 芯片集群。<a href="https://github.com/AI-Hypercomputer/tpu-recipes/tree/main/rl/ironwood/qwen3-0.6b-grpo/math-bf16-tpu7x-4x4x4/k8s">配置、检查器与计时脚本</a>。</p>
+</article>
+<article aria-labelledby="mojo-graphs">
+<h3 id="mojo-graphs">MAX device graph synthesis：把图构造提升为编译器中的显式对象</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值极高｜立即学习，1～3 小时</p>
+<p>Modular 11 月 16 日复盘 10 月 26～28 日 LLVM Developers’ Meeting，公开编译器内部讲义。最值得当前阅读的是 Beyond record and replay：沿既有 kernel 编译路径，把“发起设备调用”转为“向 device graph 添加节点”，减少 capture 模式对 executor、内存池与驱动的交叉依赖。这是新公开的学习材料，不能当作今天才交付整套后端。<a href="https://www.modular.com/blog/modular-llvm-dev-meeting-2026">官方复盘与全部讲义</a>。</p>
+<p>讲义第 10～17 页沿 <code>is_device_graph</code> 从前端 tensor IR 进入 MGP，先按设备分区，再由 SSA 数据流导出依赖，最后分离按 key 构造与每次执行；第 19～21 页用稳定的跨设备 buffer slot 处理 peer tensor 地址。结构、缓存 key、输入输出因而有机会来自同一模型接口，学习后能更清楚地区分图编译、内存生命周期与 runtime replay 的职责。它依然要调用目标的 graph-construction API，并未消除设备差异。<a href="https://github.com/modular/devrel-extras/blob/main/slides/2026/LLVM-Dev-Mtg-2026-Mojo-Roadmap-Compiler-first-device-graph-synthesis.pdf">原始 26 页讲义</a>。</p>
+<p>作者称图直接构造比录制快约 40%，这是构图成本，不是稳态推理吞吐提高 40%。讲义也将已实现的 Gemma 4 路径、原型后端与未来图内 control flow 分开；不能由路线图推断所有模型和硬件已经支持。建议先跟一个 matmul→gelu 的 IR 降低例子，核依赖、地址稳定性与缓存失效，再读多设备部分；完整核心实现和跨后端独立对照仍待进一步验证。</p>
+</article>
+<article aria-labelledby="slurm-hres">
+<h3 id="slurm-hres">Slurm HRES：远端加速器的准入、预留与释放进入调度生命周期</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>NVIDIA 北京时间 11 月 18 日 01:00 的技术文说明 HRES Lua 插件如何把 QPU 表为与一组可达节点关联的集群资源。相比绑定单节点的 GRES，或用 license 与 SPANK 拼接，关键增量是分配计算节点前先做设备准入，再通过异步阶段取得 reservation／session，避免等待外部设备时占住空闲节点。HRES 本身从 25.05 beta 已存在；这次关注的是 26.11 的插件生命周期。<a href="https://developer.nvidia.com/blog/integrating-qpus-into-supercomputing-centers-using-slurm-hres-plugins/">官方架构说明</a>。</p>
+<p>发布文所链 Slurm 版本实际为 <a href="https://github.com/SchedMD/slurm/releases/tag/slurm-26-11-0-0rc1">26.11.0 RC1</a>，QRMI 参考实现也明确针对该版本，不能写成稳定版已普遍部署。QRMI 在异步 prerun 预留设备，revoke／epilog 清理，失败释放可留待 maintenance 重试；QDMI 示例则只做准入，把执行排队留给供应商。两者的“可用”含义不同，调度准入并不保证量子任务立即运行，更不证明量子计算加速。<a href="https://github.com/qrmi-community/slurm-hres-plugins">QRMI 实现与容器测试</a>、<a href="https://github.com/munich-quantum-software/orchestrator">QDMI 示例</a>。</p>
+<p>现在值得学的是外部资源操作怎样离开 scheduler 持锁临界区，以及任务取消与迟到 reservation 如何汇合到释放路径。参考实现披露了真实联调结果，也保留 RC 的 node epilog 配置绕行等问题；配置、用户参数和 payload 会随作业传递，凭证应留在专门管理的路径。阅读 <code>qrmi_hres.lua</code> 的 async_prerun、revoke、epilog 和 maintenance 四条路径即可建立生命周期模型；这些作者测试尚不等于独立生产可靠性证明。</p>
+</article>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="cupotential">
+<h3 id="cupotential">cuPotential：用独立数值参考约束 GPU 加速的结论</h3>
+<p class="meta">质量 B｜重要性中｜M1｜个人价值高｜了解即可，5～20 分钟</p>
+<p>NVIDIA 11 月 16 日发布 cuPotential 的 OpenMM 集成教程，北京时间为 11 月 17 日 06:30。它提供非键相互作用、积分器与 NPT barostat 的替换路径；指定 2.4 万～40 万原子体系的作者测试约有 2 倍至部分超过 3 倍的端到端收益，不能归为单个力计算 kernel 的加速。更适合当前 HPC 学习的是 <a href="https://github.com/NVIDIA/cuPotential/blob/main/plugins/openmm/samples/solvated_systems/sample.py">数值与计时样例</a>：静电同高精度参考比较，截断 Lennard-Jones 保持相同 cutoff，先做准确性检查，再预热 500 步、计时 3,000 步。两类参考必须分开，不能通过改变相互作用模型获得“更快且更准”。<a href="https://developer.nvidia.com/blog/accelerate-molecular-dynamics-simulations-with-accurate-flexible-primitives-using-nvidia-cupotential/">官方方法与测试条件</a>。</p>
+<p>这是早期访问项目，C API 仍为 experimental；插件源码采用 Apache 2.0，底层运行库与相关头文件采用 NVIDIA 专有许可，不能称整个数值核心完全开源。文章中的矩形周期盒等适用限制也应随插件版本核对。先读样例的两个 reference 和完整配置计时，比记住最高倍数更有迁移价值；公开资产支持静态审查，未有独立跨体系复跑。<a href="https://github.com/NVIDIA/cuPotential">官方仓库</a>、<a href="https://github.com/NVIDIA/cuPotential/blob/main/LICENSE">组件许可边界</a>。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<p>本窗口该部分无重要新增。</p></section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol><li><strong>小模型 TPU RL｜深入学习，半天～2 天。</strong>沿受控基线→设备循环→KV 更新→整步计时走一遍，理解瓶颈如何迁移，并检查默认路径与可选优化的语义约束。</li><li><strong>MAX device graph synthesis｜立即学习，1～3 小时。</strong>先读讲义 10～17 页的单设备 IR 流程，再看跨设备稳定 slot；重点区分构图成本与 replay 性能。</li></ol></section>
+</main>
+</body>
+</html>

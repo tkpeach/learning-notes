@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 前沿日报｜2026-11-15</title><link rel="stylesheet" href="../../assets/reading.css"></head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-15</h1><p>精度、状态恢复与异构执行的契约</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<p>今天最值得投入的是 <a href="#fp64">cuBLAS 的 FP64 仿真算法</a>：整数 Tensor Core 的精确中间运算、最终误差、应用容差和运行可重复性需要分别判断。常驻 agent、双机服务与边缘 runtime 则共同提醒：可靠性来自明确的状态与接口契约。</p><p>本期不把软件可用、API 可响应、演示能运行或初始 Safety 支持，当作完整质量与稳定性证明。</p></section>
+<section id="industry">
+<h2>业界进展</h2>
+<article aria-labelledby="always">
+<h3 id="always">常驻 agent 的工程骨架：持久事件、恢复点与通知出口</h3>
+<p class="meta">质量 B｜重要性高｜M0｜个人价值高｜立即学习，1～3 小时</p>
+<p>Anthropic 11 月 13 日的指南把 always-on 拆成 event inbox、timer、memory、permission、outbox 五类机制。这里的“常驻”主要是用户体验：worker 反复醒来完成有限 run，状态落到持久存储，再进入等待；不是让一次推理永远运行。它是一份架构建议，并未提供一套已经验证的通用 runtime 或可比较的可靠性结果。<a href="https://claude.com/resources/articles/building-always-on-agents">官方原文</a>。</p>
+<p>最有价值的分离是“该发生的工作”与“已经准备执行的事件”：timer 持久保存未来到期时间，scheduler 到期后把事件写进 inbox；worker 从 inbox 拉取事实源、按来源 ID 去重，同一 inbox 只保留一个活跃 worker。通知与处理也可分开，outbox 让重试、节流与最终交付有自己的状态。原文没有因此给出 exactly-once 保证；工程上仍须处理“定时器已推进但事件未写入”“外部副作用已完成但事件未确认”等崩溃窗口，事务、幂等键与恢复策略需要实现者明确设计。</p>
+<p>权限等待也应是可恢复状态：deferred tool call 保存到半途 session，用户答复以新事件回来，worker 在等待期间可以服务其他工作。记忆则保留不可重取的指令、纠正和任务进度，对现有系统信息保存指针；compaction 不能替代持久保存。现在适合画一遍“事件接收→执行→外部动作→进度落盘→通知”的状态机，逐段找崩溃点与重复行为。文章关于模型判断力和成本的例子是作者内部结果，不能替代自己的通知噪声、漏提醒和动作风险评测。</p>
+</article>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<article aria-labelledby="fp64">
+<h3 id="fp64">cuBLAS 的 Ozaki-II 与 2M：用整数 Tensor Core 做高精度 GEMM</h3>
+<p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p>官方 11 月 13 日文章（北京时间 11 月 14 日发布）介绍 CUDA Toolkit 13.4.2 的新算法：Ozaki-II 用更少的整数 GEMM 完成 FP64 定点仿真，2M 则降低复数矩阵乘法中实 GEMM 的次数。它延续已有 Ozaki-I/ADP 路径，是算法与硬件映射的实质增量，不是把 FP64 数据直接降为普通 INT8 计算。<a href="https://developer.nvidia.com/blog/faster-scientific-simulations-with-new-fp64-algorithms-in-nvidia-cublas/">官方技术文</a>。</p>
+<p>A 的每行、B 的每列先按共享的二次幂尺度转换成可变宽整数尾数；行列内动态范围也要由尾数容纳。Ozaki-I 将大整数切成 8-bit slices，按三角组合相乘，GEMM 数随 slice 数近似平方增长；Ozaki-II 改用互素模数求余，每个模数做一次整数 GEMM，再用中国剩余定理恢复整数结果，次数随模数数线性增长。高精度所需位数越多，这一差别越明显。cuBLAS 还把分片临时量按 tile 消费后释放，避免一次物化全部 residue 对。</p>
+<p>复数乘法传统用四次实 GEMM，3M 用三次，但浮点预加及相减会引入额外稳定性问题。2M 在整数实部/虚部的矩阵场景下以两次实 GEMM 加前后处理实现；这是有条件的矩阵算法，不能误读为任意两个浮点复数都能直接少做乘法。整数部分精确与最终 FP64 误差性质也不同：ADP 根据输入选择尾数位数，要求超出上限时回到原生 FP64；固定尾数或人为负 offset 则明确进入精度/性能取舍。<a href="https://research.nvidia.com/publication/2026-06_2m-multiplication-algorithm-complex-matrices">2M 作者研究说明</a>。</p>
+<p>性能要分三层读。作者 DGEMM 相对同设备 native FP64 在 Rubin/GB200 约为 5.5×/3.9×；GB200 的 Ozaki-II 相对先前 Ozaki-I 约 2×，这是不同基线。CCSD 的完整 FP64 端到端收益则约 2×/1.4×；固定 32-bit 尾数模式的 5×/3.5×属于应用容差允许的另一组实验，不能冠以同样的完整精度保证。BerkeleyGW 的 Si998 Epsilon module 在 32 GPU 上，指定 53-bit 模式相对 native ZGEMM 为 Rubin 6.6×、GB200 3.9×，验收到十位小数；这不是所有模块或所有材料问题的保证。</p>
+<p>实际接入还要核对 <a href="https://docs.nvidia.com/cuda/cublas/#floating-point-emulation">库文档</a>，不能把“无须改 GEMM 调用”理解为单纯升级就一定使用新路径。环境变量或 math mode 控制是否允许仿真，PERFORMANT 与 EAGER 也不同；小 shape、精度需求或 workspace 分配失败都可能回到原生路径。文档列出定点 workspace 最多 8GB，并建议显式提供以避免分配开销及路径变化。固定点仿真下默认的 bit-wise 可重复性保证有额外条件，Inf/NaN 支持也需单独核对；“误差与 FP64 相当或更好”不等于逐位复制某个原生结果。</p>
+<p>尤其值得检查 <a href="https://github.com/NVIDIA/CUDALibrarySamples/blob/master/cuBLAS/Emulation/dgemm_dynamic/cublas_dgemm_dynamic_example.cu">官方动态示例</a>：它既设置 EAGER，又设置 mantissa bit offset 为 -8，目的是演示少保留位数来换性能；不能照搬后当作未降低精度的基准。现在建议先读文档的 Dynamic/Fixed Mantissa、Workspace 与 Reproducibility，再对照动态及固定示例。有合适 GPU 时，先保持 offset=0，对大动态范围、强抵消与真实矩阵分别记录误差、原生回退、workspace 和墙钟时间，最后验证应用级收敛。学完应能把数值契约、整数表示、算法复杂度和分配策略联系起来，而不仅比较 TFLOPS；当前性能仍以厂商自测为主。</p>
+</article>
+<article aria-labelledby="dgx">
+<h3 id="dgx">两台 DGX Station 跑 GLM-5.3：容量扩展与并发拐点分开看</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>NVIDIA 的部署说明使用两台各有一张 GB300 的 DGX Station、ConnectX-8 RDMA 和 TP=2，承载约 464GB 的 GLM-5.3 NVFP4 checkpoint，关闭 CPU 权重卸载。753B 总参数、40B 激活参数只减少每 token 计算量，不减少所有专家必须可用的权重容量；两张 GPU 各保存分片，并没有变成一个统一地址的 HBM 池，每 token 仍需跨机交换。文章固定了镜像 digest、模型 revision 和网络配置，具有可复核部署路径。<a href="https://developer.nvidia.com/blog/when-one-gpu-isnt-enough-serving-glm-5-3-across-two-nvidia-dgx-stations-with-vllm/">官方完整方案</a>。</p>
+<p>可参考的不是“能启动”一个信号，而是一串分层验收：文件清单/大小一致不等于完整内容哈希一致；API health 只证明主节点可响应；NCCL 日志还需证明使用目标 rail 的 GPU RDMA，而非 TCP 回退。配方将 context ceiling 设为 98,304、FP8 KV、四 token MTP 和 prefix caching，并固定 NCCL 版本来避开特定跨机 CUDA Graph 问题。这些共同定义了测量对象，不宜直接换成别的工作站、互联或权重格式后沿用结论。</p>
+<p>80 个 SPEED-Bench Coding 会话、共 89 turns 的作者测量中，总输出吞吐从并发 1 的 107.4 token/s 升到并发 16 的 607.8，再在并发 32 降到 385；平均请求延迟分别约 49.8、136.5、453.5 秒。请求使用默认 max 思考及 8,192 输出上限，输出计入思考，warmup 不计入结果；并发较高时还重复使用部分会话，prefix caching 开着。它支持“容量可容纳之后还要寻找服务拐点”的判断，不是同质量成本领先证明。现在先读测量脚本和 RDMA 验证，再用自己负载找并发/SLO，比分别记住 TP=2 和峰值更有价值。</p>
+</article>
+<article aria-labelledby="cudla">
+<h3 id="cudla">cuDLA 的 Python 路径：stream 顺序与内存注册仍是核心</h3>
+<p class="meta">质量 B｜重要性中｜M1｜个人价值高｜了解即可，5～20 分钟</p>
+<p>cuDLA 教程展示 cuda-bindings 13.3.0 起的 Python hybrid-mode 接口：TensorRT 先把兼容网络编译成 DLA loadable，运行阶段由 JetPack 的 libcudla.so 执行，无须保留 TensorRT 来加载该二进制。CUDA stream 可以按顺序串起 GPU 预处理、DLA 推理和后处理，但 GPU buffer 仍须注册成 DLA handle，大小、stride 和 layout 来自模型描述符；读回及销毁前仍需正确同步。绑定当前不支持依赖 NvSci 的 standalone runtime mode；buildDLAStandalone 生成 loadable 与该 runtime mode 是两件事。现有 C++ 主路径不因 Python 接口消失。对异构 runtime 学习，优先看注册、提交和释放的职责，不把示例当通用网络兼容或节能测量。<a href="https://developer.nvidia.com/blog/run-native-dla-inference-in-python-on-nvidia-jetson-agx-orin-using-cudla/">原文</a>、<a href="https://github.com/NVIDIA/Deep-Learning-Accelerator-SW/tree/main/samples/cuDLA/cuDLAPythonE2E">官方端到端示例</a>。</p>
+</article>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="edge012">
+<h3 id="edge012">TensorRT Edge-LLM 0.12：批调度、缓存和安装契约同时变化</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>0.12.0 正式发布于北京时间 11 月 14 日 07:42，继承 C++ deployment runtime 与 ONNX 导出主路径，继续扩展 opt-in、单设备 in-flight batching：混合 prefill/decode、请求级采样和长度限制、推测解码及调度策略。默认仍是逐请求执行，auto 只在全部层具备 compact 路径时选 mixed，否则选择 prefillFirst；强制 mixed 而条件不足会启动失败。compact 的舍入受同批请求影响，不保证 bit-identical，需可复现输出时可回 singleCohort。它还加入部分新模型、Ampere/Orin 的 FP8 KV（attention 仍 FP16）与更多 context reuse 组合；这些不是所有模型、所有后端和所有并行配置的通用支持。<a href="https://github.com/NVIDIA/TensorRT-Edge-LLM/releases/tag/v0.12.0">正式发行</a>。</p>
+<p>本版引入的 InternVL3 Safety Runtime 被明确称为 initial、兼容 QNX Standard；这不足以证明已经取得功能安全认证或整个模型安全。推测路径也有分支限制，例如 Domino 为 greedy-only。部署方面，旧 system-prompt KV cache 被移除，应迁移到 context-cache reuse；Python binding 改为 nanobind ABI3，依赖拆为 runtime/builder/onnx/quantize/vocab extras。沿用旧安装命令、旧缓存选项或把导出成功当作执行等价，都可能漏掉实际变化。</p>
+<p>现在适合先看 <a href="https://github.com/NVIDIA/TensorRT-Edge-LLM/blob/v0.12.0/docs/source/user_guide/features/in-flight-batching.md">版本固定批调度文档</a>、支持矩阵和安装说明，再选择一个已有模型核对 admission、取消、缓存重用与单请求基线。新正式版及公开工程实体支持本次升级判断，但尚缺独立、同质量/同 SLO 的完整性能和稳定性结果，因此保留 B 级，不用扩展的模型名单代替验证。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<p>本窗口该部分无重要新增。</p></section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol><li><strong>cuBLAS FP64 仿真｜深入学习，半天～2 天。</strong>从 Ozaki-I 的 slice 组合与 Ozaki-II 的 CRT 分解对照入手，再核 ADP、负 offset 和 workspace 回退。先理解什么时候保持数值契约，再讨论速度，能够形成可迁移的数值系统判断框架。</li></ol></section>
+</main>
+</body>
+</html>

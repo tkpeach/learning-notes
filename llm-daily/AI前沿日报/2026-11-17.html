@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 前沿日报｜2026-11-17</title><link rel="stylesheet" href="../../assets/reading.css"></head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-17</h1><p>性能比较、交付条件与运行时状态</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<p>本期优先理解 <a href="#training">MLPerf 训练结果</a>中的目标质量、系统规模与审核状态。Qwen4-Max 的交付范围有实质变化；推理能效、医疗 GUI agent 和 Fortran 调试则各有值得保留的边界。跨这些材料，最有用的习惯是先对齐“测的是什么、比较哪两条路径”，再判断数字或支持声明。</p></section>
+<section id="industry">
+<h2>业界进展</h2>
+<article aria-labelledby="qwen4">
+<h3 id="qwen4">Qwen4-Max 正式 API 上架：从预览资格转向可核算的部署契约</h3>
+<p class="meta">质量 B｜重要性高｜个人价值高｜立即学习，1～3 小时</p>
+<p>百炼中文更新记录将 <code>qwen4-max</code> 的上架日期列为 11 月 16 日。此前 11 月 11 日的 <code>qwen4-max-preview</code> 仅限 Token Plan；本次正式端点给出按量价格、地域及服务部署范围，是值得更新的交付变化。文本、图像、视频输入和文本输出，以及工具调用、搜索、结构化输出等能力延续此前定位；目前这些文档不足以证明正式版相对预览版的能力、速度或权重有多大变化。<a href="https://help.aliyun.com/zh/model-studio/newly-released-models">官方上架记录</a>。</p>
+<p>正式规格为 1,000,000 token 上下文；最大输出在非思考模式为 131,072、思考模式为 262,144，与此前预览页的 393,216 上限不同。北京部署范围为中国内地，新加坡为国际，其他列示地域为全球；北京按每百万 token 输入 10 元、输出 30 元计费，输出含思维链与回答。新加坡价格不同，不能按统一全球价估算。默认开启思考，未指定强度与预算时为 high、131,072 token 思考预算；这些是 Qwen API 的参数，不涉及改变当前聊天设置。<a href="https://help.aliyun.com/zh/model-studio/qwen4-max">中文模型规格与价格</a>。</p>
+<p>工程上应先核对端点、地域和模式，再核长任务的最大输出与费用。多轮思考恢复需原样回传历史密文，显式缓存提供 5m／1h TTL；接口兼容不等于不同供应商的状态续接完全等价。当前不支持批量推理、模型调优或自行部署。值得用已有任务对照工具结果、总输出 token、缓存命中和延迟；公开文档未给出足够可比的正式版质量与速度评测，因此保留 B 级。</p>
+</article>
+<article aria-labelledby="health-cua">
+<h3 id="health-cua">医疗 computer-use：把 rubric 得分、临床复核与执行证据分开</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>OpenAI 11 月 16 日发布医疗 GUI agent 的新结果。作者报告：325 个经复核任务中 99% 被评为临床安全，646 次 helpfulness 评估中 93% 为很有帮助或极有帮助；两组分母不同，均不等于真实患者中的无害概率。HealthAdminBench 上 Astra／Luna 的得分为 94.3%／91.8% 的 rubric points，Luna 报告成本为每任务 8.5 美分，均采用最大推理强度；不能把 rubric 比例读成完整任务成功率。<a href="https://openai.com/index/advancing-computer-use-for-healthcare-teams/">官方评测说明</a>。</p>
+<p><a href="https://som-shahlab.github.io/health-admin-bench-website/">基准原始项目</a>列出 135 个任务、1,698 个子任务和四个 GUI 环境，涉及授权、设备订单及申诉；评分混合状态检查与 LLM 判断。它提供比单次演示更明确的评价结构，但并不独立验证本次两个模型的全部自报结果。产品同时扩展临床检索和插件，组织部署仍依赖应用权限、审查步骤及相应服务设置。<a href="https://openai.com/index/more-ways-to-move-care-forward-with-chatgpt-for-healthcare/">产品发布与条件</a>。</p>
+<p>本次对工程学习更直接的资产是 CVS Health 的 <a href="https://github.com/cvs-health/cua-agent-kit">CUA Agent Kit</a>：先用模型发现流程、保存截图与轨迹，再把稳定步骤写成 Playwright／pywinauto，由普通代码重复执行。公开 runner、示例和 evidence 测试可读，代码化后不需要模型调用；复杂分支、UI 漂移、错误恢复和真实业务验收仍需逐项验证。适合学习“发现—固化—终态校验”的职责分离，不能由示例运行器推导所有生产流程已获保证。</p>
+</article>
+<article aria-labelledby="embedded">
+<h3 id="embedded">嵌入式外部评估：新增的是访问与披露协议</h3>
+<p class="meta">质量 B｜重要性中｜个人价值中｜了解即可，5～20 分钟</p>
+<p>此前漏报：官方原始发布于 11 月 13 日。OpenAI 与 Apollo Research、METR、Transluce、Goodfire 签署首阶段嵌入式评估协议，按范围提供内部 checkpoint、代码、训练／评测材料与人员访谈等访问。METR 的首阶段 alignment 评估聚焦指定的大规模 RL run；后续 monitor 扩展仍待范围协议。它是更深入核验的入口，并非四家已完成安全认证。<a href="https://openai.com/index/our-first-phase-of-embedded-assessments/">官方范围与协议</a>。</p>
+<p>现在值得关注的是访问范围能否随证据迭代、争议如何解决、结果能否公开。协议仍允许保密信息删节及负责任披露延迟，并披露不同评估机构的报酬安排。阅读未来报告时，应把“获得什么访问、实际测试什么、发现什么、公开了什么”分别核对；不能仅凭 independent 或 embedded 标签判断证据充分性。</p>
+</article>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<article aria-labelledby="training">
+<h3 id="training">MLPerf Training 6.1：同规模训练进步，须与未验证重跑分开</h3>
+<p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p>北京时间 11 月 17 日 00:00 发布的 NVIDIA 技术文展示 Vera Rubin 首轮训练提交。最有价值的比较是同一 benchmark、同 GPU 数量到目标质量的时间，而非把最大集群的绝对最快与单 GPU 效率混在一起。MLCommons 的正式定义是达到指定质量目标的训练计时；这不是从零训练完整商业模型所需时间。<a href="https://mlcommons.org/benchmarks/training/">基准定义与结果入口</a>、<a href="https://developer.nvidia.com/blog/nvidia-vera-rubin-nvl72-achieves-up-to-2x-blackwell-ultra-performance-in-mlperf-training-v6-1/">官方技术分析</a>。</p>
+<p>在 DeepSeek-V3 671B、1,024 GPU 的同规模比较中，文章列出 Rubin 4.14 分钟、GB300 8.03 分钟，约 1.94 倍；GB300 使用 10,240 GPU 的 1.38 分钟则属于另一种规模。其余列示同规模工作负载的代际提升多在 1.4～1.6 倍。公开提交仓库提供系统配置、模型实现和结果日志；所核 Rubin 系统记录为 256 节点、每节点四 GPU，HBM4、NVLink Gen6，并列 CUDA／NeMo 等版本。硬件平台概述不能替代每条提交的 system JSON，例如该条实际 host networking 列的是 ConnectX-8。<a href="https://github.com/mlcommons/training_results_v6.1/tree/main/NVIDIA">原始提交资产</a>。</p>
+<p>本轮还引入 Qwen3.5 397B GRPO 后训练基准。同为 1,024 GPU，作者给出 Rubin 10.44 分钟、GB300 13.78 分钟；Rubin 以 TensorRT-LLM 与 vLLM 作为 rollout 推理后端的结果分别为 10.44 与 10.94 分钟。后训练同时经历生成、奖励及权重更新，瓶颈会跨越推理、训练、CPU 环境和通信；单个 GEMM 更快不能直接推出这一整条链路按同比加速。两后端可提交也不证明任意任务和配置都同样稳定。</p>
+<p>文章将 DeepSeek-V3 从 256 扩至 1,024 GPU 的效率列为超过 97%。这个结果支持指定通信密集负载的扩展能力，不能外推所有并行策略。学习时值得画出专家分发、训练归约、rollout 与权重迁移的通信边，再对应规模曲线看关键路径；同时保留同 GPU 数不等于同功耗、同购置成本或同完整作业成本这一边界。</p>
+<p>最容易混淆的是文中另附的新软件重跑。Llama 3.1 8B、gpt-oss 20B、DLRMv4 的较新软件数字明确标为 unverified；其中“最高 2.4 倍”将新 Rubin 软件重跑与原 GB300 提交比较，不能替换正式的同轮对照，也不能全部归因于硬件。MLPerf 审核后的提交、厂商后续重跑、独立复现是三种不同证据。</p>
+<p>建议先用半天读原始 system JSON、配置与日志中的 run_start／run_stop、质量指标和成功状态，再核结果聚合、计时边界及规模。当前材料足以支持限定工作负载的训练系统进步，故评 A；公开资产属于提交方结果，仍缺独立重聚合与复跑证据，成熟度保守记 M1。其学习价值是建立“目标质量＋软件版本＋系统规模＋审核状态”的比较框架，而不是记住一个倍数。</p>
+</article>
+<article aria-labelledby="endpoints">
+<h3 id="endpoints">MLPerf Endpoints：10 倍每千瓦吞吐有交互阈值和 provisional 条件</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>同批 NVIDIA 技术文把多轮 agent serving 的性能放到吞吐与响应性的曲线上。Kimi K3 的“超过 10 倍”指满足最低平均 E2E interactivity 50 token/s/user 时，各平台所选运行点的吞吐／配置功率比；Rubin 结果仍为 provisional，等待 MLCommons 验证，GB300 对照已经验证。它不是相同 GPU 数、相同并发或实测整机电能下的简单比值。<a href="https://developer.nvidia.com/blog/nvidia-vera-rubin-nvl72-leads-agentic-inference-performance-on-mlperf-endpoints-v1-0/">正文与完整脚注</a>。</p>
+<p>脚注给出的 Kimi 比较为：Rubin 32 accelerator、并发 1,024、41,414.2 token/s、100.89 kW；GB300 为 48 accelerator、并发 48、2,210.4 token/s、60 kW。两个点均过最低交互阈值，但 TTFT P90 分别约 4.67 秒和 2.31 秒。另一个“约 3 倍交互速度”比较才匹配 1,024 并发，不能把这两组条件拼成同一次运行的全面优势。</p>
+<p><a href="https://endpoints.mlcommons.org/">基准</a>还区分性能运行中的工具调用／意图检查与单独的 SWE-bench Verified 解题评价。前缀复用、Dynamo 路由、P/D 分离和模型专用 kernel 都会改变结果，硬件与服务策略应一起比较。现在适合复核所需交互阈值、TTFT 尾部、真实功率与质量验收；provisional 状态及不同运行点的取舍尚存，保留 B 级，不据峰值宣传制定容量承诺。</p>
+</article>
+<article aria-labelledby="fortran">
+<h3 id="fortran">LLDB Fortran：动态数组形状留到运行时解析</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值极高｜立即学习，1～3 小时</p>
+<p>LLVM 11 月 16 日发布 GSoC Fortran 支持总结。其可学习的增量是将 DWARF 解析、TypeSystemFortran 与语言插件连接起来，覆盖基础类型、函数、指针和数组检查。完整可运行实现位于作者分支；跟踪 issue 仍 Open，文中旧基础类型 PR #218269 是 Closed，不能按页面中其他 merged 字样把所有功能认定为已合主线。<a href="https://blog.llvm.org/posts/2026-09-07-gsoc-add-fortran-support-to-lldb/">官方技术文</a>、<a href="https://github.com/llvm/llvm-project/issues/109119">上游跟踪</a>。URL 中的旧日期也不能替代页面显示的发布日期。</p>
+<p>Fortran 数组有自定义上下界、列主序、非连续 stride，动态或 assumed-rank 数组的形状还依赖目标进程内存。实现把 DWARF 表达式保存在类型元数据中，检查变量时由 synthetic children provider 读取 descriptor，生成当时的具体形状，再交给现有类型系统处理。这样保留静态类型系统主路径，把运行时状态解析放在语言相关扩展点；这比为一种语言修改全局“数组形状恒定”的假设更值得研究。</p>
+<p>当前 <code>frame variable</code> 路径用 chained brackets，并非完整 Fortran 表达式求值；Flang demangler、更多类型和表达式支持仍有后续工作。作者提供 C++ 单元测试及 Python SB API 测试，完整分支仍待独立构建和跨编译器验证。建议从 <a href="https://github.com/Iasonaskrpr/llvm-project/tree/Fortran-support-stable-branch">作者实现</a>追一例非零下界、非连续二维数组如何从 DWARF 走到显示结果，特别区分 TypeSystem 的静态表示与 target memory 的动态读取。</p>
+</article>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="ci">
+<h3 id="ci">llama.cpp CI 复盘：缓存存储与 runner 计算分开迁移</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值极高｜立即学习，1～3 小时</p>
+<p>ggml-org 11 月 16 日技术复盘介绍百余 CI jobs 面对模板编译和多后端矩阵时的瓶颈：缓存空间不足会反复失效，runner 并发限制又形成排队。方案保留 GitHub Actions 编排，PR 按 diff 选择任务、master 跑完整矩阵；非 release 的 ccache 转到 HF Buckets，部分 Linux x64 任务转到 HF Jobs。这里的新材料是实践复盘；<a href="https://github.com/ggml-org/llama.cpp/pull/27699">初始缓存迁移</a>早在 8 月 25 日已合入，不能写成今天才发布实现。<a href="https://huggingface.co/blog/ggml-org/llama-cpp-ci-buckets">作者正文</a>。</p>
+<p>PR 读取共享 master 缓存基线，符合条件的 master 构建发布更新，保留 ccache 对源文件与构建参数的命中判断；改的是跨 runner 的存储位置。缓存先独立出来，临时 runner 才能取到相同构建基线，不再依赖前一个 runner 的磁盘。初始 PR 仅涉及 Unix ccache／CUDA 测试，不能当作所有 Windows、sccache 和当前全矩阵的完整实现证明。</p>
+<p><a href="https://github.com/huggingface/jobs-actions">jobs-actions</a>以 queued webhook、dispatcher、短期注册 token 和单次 runner 衔接远端计算，日志与检查结果仍回到 GitHub；项目当前标为 Beta。原文未给出统一前后延迟与全成本对照，不能量化承诺更便宜或更快。对 C++ 工程，当前最值得学的是先把编译缓存、任务选择与算力排队分开诊断；阅读迁移 diff 和 runner 生命周期即可，不必先迁移整个 CI 或配置云账户。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<p>本窗口该部分无重要新增。</p></section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol><li><strong>MLPerf Training 6.1｜深入学习，半天～2 天。</strong>对照正式提交、系统 JSON 与 unverified 重跑，建立训练性能比较框架；重点看 GRPO 如何将推理、训练和 CPU 环境连成关键路径。</li><li><strong>LLDB Fortran 动态数组｜立即学习，1～3 小时。</strong>沿 DWARF→静态类型→synthetic children→运行时形状追一例数组，能直接联系已有编译器与调试器知识。</li></ol></section>
+</main>
+</body>
+</html>

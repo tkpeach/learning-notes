@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 前沿日报｜2026-11-14</title>
+<link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-14</h1><p>输入解释、共享内存与升级兼容性的边界</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<p>本期主线是跨组件契约：<a href="#rubin">共享缓存与机柜路由</a>如何共同影响吞吐，<a href="#miles">多模态 rollout 与 trainer</a>如何保持同一输入解释，以及 <a href="#llama">C API/ABI 的版本边界</a>如何帮助下游升级。</p><p>DeepSeek 新增应用 API；Qwen4 预览的期限、输出预算和历史回传规则，以及 Inkling 2 Small 的开放权重与服务证据，分别影响接入决策。标为补报的条目保留原始发布日期。</p></section>
+<section id="industry">
+<h2>业界进展</h2>
+<article aria-labelledby="deepseek-api">
+<h3 id="deepseek-api">DeepSeek 应用 API：把服务端工具循环开放给开发者</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>11 月 13 日的新增是应用能力接口，模型仍使用 deepseek-flash，并非另一次底模发布。Messages、Responses、Chat Completions 三种协议都可开启联网搜索、深度思考搜索、文件输入、URL 阅读及内容安全；Search/Fetch、OCR、ASR、TTS 也能独立调用。与 10 月 17 日已经开放的底层搜索接口相比，关键增量是由服务端完成工具调用与上下文拼接，客户端负责展示并保存协议状态。<a href="https://api-docs.deepseek.com/zh-cn/updates">官方中文更新日志</a>。</p>
+<p>接入时最容易出错的是把返回内容压成普通文本：指南要求多轮原样回传内容块，示例包含 server_tool_use、搜索结果中的加密字段与引用增量。这些字段承担工具执行及后续上下文的衔接，不能只保留最终答案后假设后续调用等价。非思考搜索与多步深度搜索走不同模式；开启安全校验返回风险拒答标识，也不等于已完成应用层权限与资料访问控制。</p>
+<p>公开的 <a href="https://github.com/deepseek-ai/chat-demo">chat-demo</a> 给出了前端工程实体，官方称 API Key、历史及上传图片保存在浏览器本地；这描述的是客户端存储，不能解释为推理、检索或解析不发送到服务端。它是演示客户端，导入历史还会覆盖已有对话。现在适合先读 <a href="https://api-docs.deepseek.com/zh-cn/guides/build_a_chatbot">三协议指南及流式示例</a>，比较一次搜索到下一轮续聊的完整消息链。尚无独立延迟、召回质量与整条链成本对照，暂不能据功能列表判定比自建工具循环更好。</p>
+</article>
+<article aria-labelledby="qwen4">
+<h3 id="qwen4">补报 Qwen4-Max-Preview：预览期限与 token 预算语义值得先核对</h3>
+<p class="meta">质量 B｜重要性高｜M0｜个人价值高｜了解即可，5～20 分钟</p>
+<p>官方百炼记录的上架日期是 11 月 11 日，预览从当日 10:00 到 11 月 25 日 24:00（北京时间），结束后下线，预览期间声明不做变更。当前仅限 Token Plan，不支持按量计费；这不能当作通用生产端点或开放权重发布。官方规格为文本/图片/视频输入、文本输出，1M 上下文，最大输出 393,216 token；支持工具调用、联网搜索、JSON Object/JSON Schema，以及 Chat Completions、Responses 和 Anthropic Messages 兼容接口。<a href="https://help.aliyun.com/zh/model-studio/qwen4-max-preview">中文模型规格与限制</a>。</p>
+<p>对客户端实现真正有影响的是兼容性变化：从该模型开始，Chat Completions 的 max_tokens 与 max_completion_tokens 等价，限制思考和最终回答的合计，而非仅给答案留预算；旧 Qwen 模型行为声明不变。思考默认开启，reasoning_effort 与 thinking_budget 不能同时设置；preserve_thinking 默认开启时，历史思考须完整放回 reasoning_content，不能拼进 content。旧客户端若只修改模型名，可能提前截断输出或破坏多轮语义。</p>
+<p>目前可确认的是端点、协议与预算契约；公开页面没有足够的强基线、能力/速度消融或独立完整任务成本，不能从“新一代旗舰”推导质量领先。使用套餐专用地址和 Key 的接入要求也与普通百炼调用不同。现在值得用一组既有长任务检查 token 截断、工具参数和多轮回传，而不是先搬迁生产流量；等待完整证据后再判断模型能力增量。<a href="https://help.aliyun.com/zh/model-studio/newly-released-models">原始上架记录</a>。</p>
+</article>
+<article aria-labelledby="inkling">
+<h3 id="inkling">补报 Inkling 2 Small：开放权重、混合精度与服务对照</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>11 月 12 日的 vLLM 接入及作者模型卡确认：Inkling 2 Small 是 594B 总参数、17B 激活参数的 48 层 MoE，文本和图片输入、文本输出，最高 1M 上下文；与早期 Inkling 相比，本版本不提供音频输入。前 40 层专家采用 NVFP4、后八层 MXFP8，加入 block attention residuals、gated attention 与 ViT；原生 DSpark draft 每步提出七个 token。权重采用 Apache-2.0，模型卡给出的聚合显存下限约为 NVFP4 500GB、MXFP8 800GB，远不是因名为 Small 就适合普通单卡。<a href="https://huggingface.co/thinkingmachines/Inkling-2-Small">作者模型卡</a>。</p>
+<p>工程增量有明确成因：原 FlashAttention-4 decode 路径因 6:1 GQA 比例无法启用 packing，新 Gluon kernel 把六个 head 装进一个 tile、复用 KV；作者 batch-1、100K 上下文的 decode step 从 15.1ms 降为 4.8ms。端到端单用户 TP4 约 630 输出 token/s，接受长度约 3.5；TP8 的长多轮实验在每用户 100 token/s 时，32K→256K 上下文的每 GPU 输出吞吐约 1,070→450，前缀命中率 91%→99%。这是高复用会话、指定并行度与推测配置的结果，不等于全长冷输入的成本。<a href="https://vllm.ai/blog/2026-11-12-inkling2-small">vLLM 架构、优化与测量条件</a>。</p>
+<p>模型卡显示不同编码/搜索任务各有得失，尚不能据发布表认定全面领先。作者提供 <a href="https://github.com/thinking-machines-lab/inkling-verify">验收脚本</a>，但 HLE 默认用被测模型自判，NIAH 是 UUID 检索，均有清楚局限；作者称推测开关前后分数一致也不是独立分布等价证明。现在优先看相对位置偏置与 GQA packing 的 kernel 选择，再核对自己的真实长任务质量；速度、可部署性和能力分别判断。</p>
+</article>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<article aria-labelledby="rubin">
+<h3 id="rubin">补报 vLLM 的 Rubin DeepSeek 服务优化：共享池如何解除会话绑核</h3>
+<p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p>原文发布于 11 月 12 日，沿用此前 GB300 的 P/D 分离、Wide-EP 与低延迟 TP 路径，针对 Rubin 的两个内存域、SM107 指令和整机柜 NVLink 重做关键环节。最有学习价值的不是标题“58×”，而是从内核、缓存到调度的完整链路：局部带宽决定权重放置，跨 rank 的前缀共享决定是否还需要 session affinity，调度器据未缓存工作量分配请求。<a href="https://vllm.ai/blog/2026-11-12-deepseek-v41-flash-vera-rubin">作者完整技术文</a>。</p>
+<p>先校准数字：1.7M token/s/GPU 以及相对 GB300 的 58×包含缓存输入、未缓存输入和输出 token，并非每 GPU 生成 170 万个新 token。每用户 P90 387 token/s 与峰值吞吐 2.52M、单用户 P90 1,810 也属于不同运行点。低延迟路径 TP8、并发 1 使用固定 DSpark 接受长度 3.51；部分 DEP32 decode profiling 是一台四 GPU 节点上的模拟。作者虽使用真实权重及 AgentX token 的 execute_model 路径，这些条件仍不能省略后推广到任意真实会话。</p>
+<p>内核层最值得读的是两种“把等待移走”。一是权重按内存域拆分，让 SM 优先读取本域数据，减少远域与交错访问；二是先发出远端加载或下一块 KV/index 的加载，再等待消费条件，避免多个 NVLink 往返串行发生。MoE combine 用 sentinel 识别尚未完成的数据片，CTA 等自己所需数据，跨 rank 尾部同步跨 launch 安排；这仍依赖严格的数据可见性与生命周期，不是随意去掉 barrier。作者给出 DEP2 prefill step 约缩短 28%、decode target forward 约缩短 25%，均应以各自基线与负载读，不能直接相乘成端到端收益。</p>
+<p>系统层则把原先每 rank CPU 前缀层改为统一 Mooncake 池：各 prefill rank 可从机柜 DRAM、以及实验性的空闲 HBM 段取 KV，不再为了命中缓存把会话固定在一个 rank。查询异步移到进程外，本地 HBM 已命中时跳过查询但续租，返回即发起载入，减少空转。Engram 的两张表合计约 188.8GiB，也从每个 prefill 实例的主存副本，变为一个 peer group 中 18 GPU 各约 10.5GiB 的 HBM 分片，经 NVLink 远读；两种池的数据与传输路径不同。</p>
+<p>代码边界同样关键：<a href="https://github.com/vllm-project/vllm/pull/66552">Engram 共享表 PR</a> 要求 TP=1、PP=1、CUDA FABRIC handle/IMEX、启动时 FileStore 协调，且不支持在其他引擎仍读取时重载权重；重启一个引擎可能需要重启整个 group。作者提供 bit-exact、GSM8K、释放内存及缺 peer 等测试，硬件条件不足的 CI 会跳过相关项。这支持机制和局部正确性，不能当整机柜独立可靠性审计。</p>
+<p>在三个 DEP2 实例、并发 4,800 的实验里，共享池加路由合计多服务 68% 请求，TTFT P50 29.8→4.2 秒、命中率 91.8%→96.1%；这比单列 kernel 提速更能说明缓存与负载均衡的耦合。现在建议先画出 KV/Engram 的所有者、租约、远读与故障范围，再读 PR 的 Validation/Limitations，最后比较 session affinity 与 least-uncached-work 的排队条件。学完能够判断缓存命中与 rank 平衡何时冲突，以及共享内存节省为何会扩大故障域；全部性能仍属作者证据。</p>
+</article>
+<article aria-labelledby="snapshot">
+<h3 id="snapshot">补报 NVIDIA Snapshot：跳过初始化，不能跳过恢复契约</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>原始技术文发布于 11 月 10 日，现结合公开 workload contract 复评。Snapshot 通过 CRIU 与 CUDA checkpoint 保存已初始化 GPU 工作负载，恢复时跳过权重加载、编译和 CUDA Graph capture；当前限制为兼容 NVIDIA GPU/驱动、单节点（可多 GPU），不支持任意跨驱动、跨型号或多节点恢复。作者 B200、指定驱动和 NFS 存储实验恢复约 3.6～42.7 秒，相对冷启动 8～36×；两组测量都排除容器镜像拉取与运行时准备，不能当新机器从零就绪时间。</p>
+<p>真正可迁移的是 <a href="https://github.com/ai-dynamo/snapshot/blob/main/docs/reference/workload-contract.md">workload contract</a>：没有在途生成才能写 checkpoint-ready；恢复进程从保存位置继续，不能依赖入口脚本重跑；收到 restore-complete 后，须按 GPU 状态恢复、引擎健康检查、对外就绪的顺序推进。释放 KV 是减小体积的优化，并不把活跃会话 KV 自动作为恢复目标。现在先读 MUST 与 SHOULD 的区别，再对照一个引擎的 pause/wake/health 调用，可帮助设计训练/服务 checkpoint 的一致性边界；还缺自己存储与故障场景的独立测量。<a href="https://developer.nvidia.com/blog/start-and-restore-gpu-workloads-in-seconds-with-nvidia-snapshot/">原文与测量范围</a>、<a href="https://github.com/ai-dynamo/snapshot">官方代码</a>。</p>
+</article>
+<article aria-labelledby="oxide">
+<h3 id="oxide">补报 CUDA Oxide 0.4：Rust SIMT 函数可被 Tile kernel 调用</h3>
+<p class="meta">质量 B｜重要性中｜M1｜个人价值高｜了解即可，5～20 分钟</p>
+<p>正式版发布于 11 月 11 日，核心增量是 Tile→SIMT 互操作：带固定 tile_shape 的 tile_export 可打包 LTOIR 与 Tile IR 13.5 描述符，参数化导出则通过编译期 linkage provider 和 libNVVM 按需实例化。它把 Rust SIMT 细粒度实现接入 cutile-rs、cuTile Python 或 Tile C++，与 cuTile Rust 0.5 是不同产物；CuTeDSL 对齐及 CUDA-GDB/DWARF 修复另计。固定版示例已给 cuTile Rust 的 unsafe 声明，而指南仍写该调用路径 to follow，需以具体版本和工具链核验。现在值得看固定/参数化 ReLU 调用例与 ABI/工具链条件，不能因有桥接就推断两套内存和同步模型自动等价，尚缺独立跨架构收益。<a href="https://github.com/NVIDIA/cuda-rust/releases/tag/cuda-oxide/v0.4.0">正式发行</a>、<a href="https://github.com/NVIDIA/cuda-rust/blob/cuda-oxide/v0.4.0/cuda-oxide/cuda-oxide-book/advanced/tile-libraries.md">版本固定指南</a>。</p>
+</article>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="miles">
+<h3 id="miles">Miles 0.2.0：多模态 rollout 与训练输入必须保持同一解释</h3>
+<p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p>11 月 12 日的正式版把多模态 token-space 处理、native Multi-LoRA、输出存储及类型化配置带到现有异步后训练栈。应先区分版本聚合与本次新增：top-p mask replay、score centering、实验性 cell 故障恢复已经分别在 0.1.1/0.1.2/0.1.3 引入，torchtitan 也并非今天首次出现；Trainium 在发布说明中仍是 landing soon。值得深入的是本次怎样维护 rollout→数据传输→trainer 之间的语义契约。<a href="https://github.com/radixark/miles/releases/tag/v0.2.0">正式发布及逐项来源</a>。</p>
+<p>多模态路径传递有序 media references 与已经展开的 token，而不是让 trainer 对文本重新分词后猜测图片/视频位置。trainer 使用与 rollout 相同的 SGLang TokenSpaceProcessor 及 server args 重建特征，必要时携带每行塔输出的 token 位置和 mRoPE positions；后台线程提前重建，每个 microbatch 只等待自己消费的 Future。这样解决的是输入解释不一致与流水线等待，不能因此保证量化、算子规约顺序或整条训练数值完全相同。</p>
+<p>源码和负例测试足以形成可检查的机制链：<a href="https://github.com/radixark/miles/blob/v0.2.0/miles/backends/training_utils/data/token_space_media_process.py">token_space_media_process.py</a> 明确读取 actor 引擎配置，拒绝 actor 侧模型不一致；<a href="https://github.com/radixark/miles/blob/v0.2.0/tests/fast/backends/training_utils/data/test_token_space_media_process.py">测试</a>检查不重复展开 token、后台返回与消费等待，以及末尾 device copy 失败必须在消费者抛出，而非留下永不完成的 Future。采样 mask 用每 token 候选集合的扁平 ids/offsets 运输，起止和严格递增检查保证每个输出 token 有非空支持集。</p>
+<p>支持矩阵并不等于全模型长训已验证：Muse Spark Open 进入主镜像的本版 CI 是最后四层局部测试，完整规模数字来自旧独立镜像；主路径仍 text-only、拒绝 LoRA，Muon 还依赖未合入的 Megatron 参数，因此应沿用可用 Adam 路径。MiniMax-M3 报告是十步短跑，M3.1-Flash 是四层 slice；GLM 后端的某些 PP/CP 也限定局部测试。这些保留的失败与条件，比“支持更多模型”更有参考价值。</p>
+<p>升级尤其要防止行为链静默改变：旧 max-context flags 被移除；prompts 默认 shuffle；raw_reward 从保留样本均值变为动态过滤前所有到达组的均值；parse_args 返回不可随意修改的 AllConfig；torchtitan 0.3 checkpoint 不兼容新路径。观察到 reward 或 MFU 曲线变了，必须先核指标定义与数据顺序，不能直接推断模型退化。配置校验和已声明的可变范围是约束，不是任意插件都自动兼容。</p>
+<p>现在建议先读一个多模态样本的引用、token 与 mRoPE 对齐，再追 Future 的成功/失败消费，最后检查自己的 launcher、hook、checkpoint 与仪表盘升级清单。学完能设计跨进程训练数据契约、避免隐式重处理，并把短跑可执行性与长期稳定性证据分开。当前没有新增独立大规模复现，原项目 A 不代表本版每个后端都成熟。</p>
+</article>
+<article aria-labelledby="llama">
+<h3 id="llama">llama.cpp / ggml 1.0.0：C API 与 ABI 开始明确标记不兼容</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>11 月 13 日的 <a href="https://github.com/ggml-org/llama.cpp/releases/tag/v1.0.0">v1.0.0 正式发行</a>已经可核验，不能继续把最新状态只记为 b 编号预发布。llama.cpp 与 ggml 同步进入 1.0，官方承诺 API/ABI 不兼容以 major 版本表达；公开 include 中的 C API 破坏变更升 major，兼容新增及后端/模型支持升 minor，无 API 变化的修复升 patch。这是依赖管理契约，不是所有接口从此冻结或各硬件后端都同等稳定。<a href="https://huggingface.co/blog/ggml-org/llama-cpp-v1">维护团队说明</a>。</p>
+<p>本版具体破坏点包括移除 35 个 deprecated 函数、llama_set_warmup 和 defrag 参数；NextN/speculative API 进入 llama.h，部分状态接口更名。另有 FP8 KV、host-memory MoE expert cache、外部 PLE shard 载入及 server 安全修复，不能把 ABI 里程碑当统一性能提升。对 C++ 嵌入方，现在应先对照 <a href="https://github.com/ggml-org/llama.cpp/blob/v1.0.0/include/llama.h">版本固定公共头文件</a>与发行迁移清单，区分源兼容、二进制兼容和模型数值回归，再选择一次小范围集成验证；本期不建议仅凭“1.0”在已有可用部署直接替换。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<p>本窗口该部分无重要新增。</p></section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol><li><strong>Miles 0.2.0｜深入学习，半天～2 天。</strong>从 token-space 媒体重建及 Future 失败传播入手，再看指标/配置/恢复的升级契约，能直接迁移到异步训练与数据管线设计。</li><li><strong>vLLM Rubin 共享池｜深入学习，半天～2 天。</strong>先区分输出吞吐与总 token 吞吐，再研究缓存共享如何解除会话亲和，以及远读、租约、重启如何扩大故障域。</li></ol></section>
+</main>
+</body>
+</html>

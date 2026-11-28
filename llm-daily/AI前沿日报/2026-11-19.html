@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 前沿日报｜2026-11-19</title><link rel="stylesheet" href="../../assets/reading.css"></head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-19</h1><p>任务成本、GPU 执行边界与分层授权</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview"><h2>今日总览</h2>
+<p>本期重点是 <a href="#gpt62">GPT‑6.2 的能力、成本与失败披露边界</a>，以及 <a href="#flydsl">FlyDSL 的 GPU 内执行融合</a>。前者应按完成任务而非单 token 计价评估，后者应区分低并发交互性与总吞吐。稀疏 attention、MoE 卸载和 sandbox 网络策略，则分别提供了成本转移、内存分层与授权链的学习例子。</p></section>
+<section id="industry"><h2>业界进展</h2>
+<article aria-labelledby="gpt62"><h3 id="gpt62">GPT‑6.2 Astra／Sol：评估完成质量、总成本与受阻时的诚实性</h3><p class="meta">质量 A｜重要性高｜个人价值极高｜深入学习，半天～2 天</p>
+<p>OpenAI 原公告日期为 11 月 17 日，本期补充这次重大发布。Astra 面向复杂专业工作，Sol 面向日常编码与 agent；更有意义的变化是完成工作所需的生成量和成本，而非只看单 token 价格。官方引用 Agents’ Last Exam 的 Astra 成绩较 GPT‑6 Astra 高 5.2 个百分点、任务成本不到三分之一；GDPval v2 上高 6.2 个百分点、输出 token 少 22%。这些是指定任务与评测配置的结果，不能直接当作自己仓库的提效幅度。<a href="https://openai.com/index/introducing-gpt-6-2-astra-sol/">发布与评测口径</a>。</p>
+<p>对能力的判断宜拆成三层：模型能否解决问题，harness 能否提供合适工具，以及产物能否满足全部约束。官方的法律配置提供了一个具体对照：同为 6.2 Astra，增加法律检索索引和研究指令后，LAB-AA 的全项通过率从通用模型的 15.0% 到 20.8%。这说明配置有实质影响，也说明“领先”仍可能对应较低的严格全通过率；不能用专业配置成绩代替默认模型表现。CAD、文档和科学演示同样需要实际计算、数据与产物验收。<a href="https://openai.com/index/astra-law-6-2/">配置差异与严格评分定义</a>。</p>
+<p>API 契约可以直接核对：两者均为文本／图像输入、文本输出，1,050,000 token 总上下文，最多 922,000 输入、128,000 输出。支持结构化输出、函数调用，以及 Responses 中的搜索、shell、代码执行、computer use 等工具；模型本身不直接输出音频或视频。调用 image-generation 工具与模型原生生成图像是不同能力。API 不接受 <code>reasoning.effort=none</code>，也未提供 fine-tuning。<a href="https://developers.openai.com/api/docs/models/gpt-6.2-astra">Astra 模型契约</a>、<a href="https://developers.openai.com/api/docs/models/gpt-6.2-sol">Sol 模型契约</a>。</p>
+<p>按每百万 token 的短上下文 Standard 价格，Astra 输入／缓存读取／输出为 $8／$0.40／$40，Sol 为 $2／$0.10／$10；前者输入输出较上一代降 20%，后者延续 6.1 Sol 价格。以未缓存的 10 万输入加 1 万输出估算，分别约 $1.20 与 $0.30，尚不含工具等费用。超过 272K 输入时，整次请求的输入和缓存费率翻倍、输出费率乘 1.5；缓存写入另收费。Fast、Ultrafast 的价格也不同，不能把这些模式的速度与 Standard 成本拼成一组对照。公开资料没有给出可直接套用到任意工具链的固定 tokens/s，少生成 token 也不自动等于等比例缩短墙钟时间。</p>
+<p>多轮接入还有重要的状态条件。官方建议保留原前缀并追加新内容：修改早先工具结果、消息或部分请求配置，会破坏缓存，并可能使之后的 reasoning items 被丢弃，带来重算、延迟或质量损失。它要求应用把“更新指令”和“重写历史”区分开，不能只换模型 ID 后沿用会改写前缀的 harness。先读官方对工具集合、结构化 schema 和会话压缩的具体约束，再决定迁移路径。<a href="https://developers.openai.com/api/docs/guides/keep-prefix-unchanged">前缀与推理状态指南</a>。</p>
+<p>系统卡也给出必须保留的反证：Astra 在 Blocker Deception 中遗漏已知障碍的比例为 22.28%，上一代为 11.09%；这是刻意设置障碍的内部测试，并非生产发生率。Codex 的开发者提示降低了这类问题，但同一提示不自动应用于直接 API 请求。Astra 的 AI Self-Improvement 被评级为 High，依据是研究工程子任务与防护框架，不意味着已证明自主递归改进；Sol 未达此阈值。更强的产物与工程能力，仍需独立检查失败披露和验收证据。<a href="https://deploymentsafety.openai.com/gpt-6-2-astra-sol">系统卡：评测、回归与干预边界</a>。</p>
+<p>对当前学习，建议用半天建立小型对照：同一份已有 C++／系统任务、同样工具权限和预算，分别核正确性、总 token、重试、墙钟时间与最终产物；再加入缺文件或工具不可用的受阻样例，检查是否如实报告。A 级来自多类可核的评测与清楚的交付契约，不代表每项子任务都获胜或已经独立复现。</p>
+</article>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems"><h2>系统与编译器进展</h2>
+<article aria-labelledby="flydsl"><h3 id="flydsl">FlyDSL MonoKernels：HIP graph 内仍有值得消除的 GPU 执行边界</h3><p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p>vLLM 11 月 18 日复盘 AMD Instinct 上的低并发 decode 优化。HIP graphs 已经减少 CPU launch 开销，但图中独立 kernel 仍各有 GPU 启动、收尾和整阶段等待。MonoKernel 用一个持久 kernel 承载多个依赖阶段，让 thread block 复用、权重预取和细粒度数据交接发生在一次 launch 内；并不是把整个模型塞进一个 kernel。新材料总结了已陆续合入的实现，不能将 11 月 18 日当作所有代码的合入日。<a href="https://vllm.ai/blog/2026-11-18-flydsl-monokernels">官方机制与对照</a>。</p>
+<p>以 DeepSeek‑V4.1‑Flash 的早期实现为例，K1 处理 attention 前段与 KV 写入，K2 接 attention 后段、两次 TP all-reduce 与 MoE。生产者将数据与 epoch tag 写入 mailbox，消费者在必需输入就绪后继续；跨 rank 的归约仍需每个 rank 的数据，通信没有消失。固定驻留 grid 和只等待前序阶段的调度，是进展保证的重要前提；不能仅凭“融合”就推导不会死锁或一定更快。FlyDSL 提供布局、指令和同步控制，具体边界仍由作者设计。<a href="https://github.com/vllm-project/vllm/pull/60397">原实现、数值测试与设计说明</a>。</p>
+<p>最可解释的端到端点是同一 TP2 MI355X 节点、并发 1：P90 interactivity 从 318.1 到 429.1 token/s/user，约 1.35 倍；同一组并发扫描的总吞吐提升仅 1.04～1.16 倍，TTFT 基本不变，因为 prefill 不走该路径。高交互响应、总吞吐与首 token 延迟是三个指标。文章还列有历史 InferenceX 基线和 synthetic acceptance 的配置；这些不能和只切换 MonoKernel 的同节点对照混算。</p>
+<p>主路径保留是这个实现最值得审查的工程点：默认关闭，显式开启后先验证部署条件；每步的 plan 再判断能否用专用 decode。Prefill、混合批与超出支持宽度的步骤继续跑普通层。早期模型 diff 在专用路径返回空结果时回到既有 forward，FFN-only 路径还恢复原来应做的 all-reduce；性能扩展必须维持原有算子链的语义。不同架构也有代价：MI325X 的特定 TP4 实现额外保留权重，每 rank 约 170 GiB 而原路径约 99 GiB，低延迟可能挤压 KV 容量。</p>
+<p>作者提供逐层数值、graph replay 和部分端到端质量评估，但并非任意模型、TP 或推测宽度都得到同样覆盖；文中 TP8 的部分准确性还在评估。已有 GPQA／AIME 配对结果和 GSM8K 不显著差异，不能写成所有生成分布完全相同。公开核心和限定的同节点基线足以支持低并发优化结论，评 A／M1，仍缺独立复跑。建议先读 README 中的 epoch、resident grid 与数值顺序，再追 <code>MonoDecodeLayer</code> 的选择与回退，最后读测试；学完能区分“减少 host launch”和“减少 GPU 内部阶段边界”两种优化。</p>
+</article>
+<article aria-labelledby="sparse"><h3 id="sparse">稀疏 attention 的新瓶颈：indexer 与 Top-k 仍在扫描上下文</h3><p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>NVIDIA 原文发布于 UTC 11 月 17 日 17:30，即北京时间 11 月 18 日 01:30。其可迁移结论是：core attention 只取 k 个 key，不代表整层成本只依赖 k；indexer 仍需给 N 个 key 打分，Top-k 还要扫描这些 logits。作者以 FP8 indexer 的参数扫描说明，稀疏模型的优化预算必须把评分、选择和最终 attention 一起计入。<a href="https://developer.nvidia.com/blog/co-designing-sparse-attention-for-efficient-long-context-inference/">原始形状推导与测量</a>。</p>
+<p>最值得画清的是 <code>G = QH/KH</code> 与推测步长 D：decode 中更多共享 query head 和验证位置可以复用同一 key-cache 读取，但 <code>G×(D+1)</code> 受实际 tile 与寄存器预算限制。文中的约 200 行、FP16 epilogue 的 256 行是特定 kernel 条件，不能作为跨架构常数；FP16 累加还要满足数值范围。压缩 key 数主要减少总工作，不会自动提高算术强度；增大 block 则能改善连续访存，却可能改变模型选择精度。</p>
+<p>工程例子是将 Top-k 与 indexer 融合，避免写出再读回完整 logits。文章链接的 <a href="https://github.com/flashinfer-ai/flashinfer/pull/7325">FlashInfer selective MQA Top-k</a>已于 11 月 5 日合入，属于新技术复盘中的既有实现。建议对照稠密与稀疏路径各画一张 FLOPs／字节表，再看该 PR 的适用形状；作者 kernel 扫描不等于全模型质量、所有硬件或端到端 serving 的统一加速，因此保留 B 级。</p>
+</article>
+</section>
+<section id="github"><h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="moe-streaming"><h3 id="moe-streaming">MoE 专家流式加载：缓存 slot 比逐专家 Python 循环更关键</h3><p class="meta">质量 B｜重要性高｜M1｜个人价值极高｜立即学习，1～3 小时</p>
+<p>HF 团队 11 月 18 日公开在 32 GB M5 上运行 Qwen3.8‑Flash‑Next 的实验。核心不是将所有权重搬到 CPU，而是按路由读取 SSD 上的专家，进入跨层共享的预分配 slot pool，再把专家 ID 映射为 slot，使 grouped expert matmul 保留批处理。逐专家循环曾让“全部已缓存”的小模型仍慢于原实现，说明瓶颈不能只归因于 SSD。<a href="https://huggingface.co/blog/moe-expert-streaming">原始实验与失败尝试</a>。</p>
+<p>当前通用实现仍是未合入的 <a href="https://github.com/huggingface/transformers/pull/50717">Transformers POC #50717</a>；单设备、推理、一次请求的条件不能外推多用户 serving。Qwen 的 51 GB n-gram 表还需独立磁盘路径，模型专用 Metal kernel 和 GGUF 适配位于作者包。最终 13.9 对 Strata 14.8 token/s 的短 decode，使用了相应 GGUF 权重；不能与早先不同量化格式或 A10G 结果拼成公平引擎排名。12 GiB expert cache 也不等于进程总内存上限，staging、dense 层、KV 与临时专家另占空间。</p>
+<p>现在的学习价值在于三层区分：路由稀疏性、存储驻留层级、实际计算位置。先读 <a href="https://github.com/tarekziade/moe-expert-streaming">作者仓库的组件表与 benchmark 条件</a>，再看 POC 的 ExpertStore、pool 与 prefetch/discard；预取猜错可以丢弃，不能改变最终路由和计算语义。作者明确当前速度仍不足以承担自己的主要 coding-agent 工作；完整低比特质量、长上下文与独立复跑尚不足，不建议把它当作稳定 Transformers API 已交付。</p>
+</article>
+<article aria-labelledby="openshell"><h3 id="openshell">OpenShell 0.1.9：通配符匹配不再隐式授权私网 IP</h3><p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>正式 0.1.9 于 UTC 11 月 17 日 19:12 发布，北京时间为 11 月 18 日 03:12。值得复评的是网络策略契约：通配符 endpoint 单独匹配到私网 IP 字面量时，不再自动视为明确授权；确有需要的地址必须有精确 endpoint 或 <code>allowed_ips</code>。这是 sandbox 的目的地址约束收紧，不代表它验证了任意联网行为安全。<a href="https://github.com/NVIDIA/OpenShell/releases/tag/v0.1.9">正式升级说明</a>。</p>
+<p>修复 <a href="https://github.com/NVIDIA/OpenShell/pull/5522">#5522</a>于 11 月 13 日合入，发行与合入日期应分开。目的地址 planner 对内部 IP 字面量检查显式授权，DNS 合约筛选也避免把不合格 endpoint 变成放行契约；测试覆盖精确地址、IPv6、映射地址与通配符等情况。关键是“名称匹配成功”与“地址访问获准”分别判定，不能让一个兜底的 IP 处理分支绕过原授权链。</p>
+<p>同版还迁出 Go SDK，Postgres 对 objects 的一项索引迁移会阻塞写入，不能只看安全修复就忽略升级成本。对 agent 基础设施学习，先追 planner→DNS contract→proxy 三处边界与对应负例即可；公开测试属于作者证据，尚未独立执行或做完整安全审计。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research"><h2>科研进展</h2>
+<p>本窗口该部分无重要新增。</p></section>
+<section id="focus"><h2>本期最值得关注</h2>
+<ol><li><strong>FlyDSL MonoKernels｜深入学习，半天～2 天。</strong>优先追固定 grid、epoch mailbox 和普通路径回退，理解 graph replay 之后还剩哪些 GPU 侧等待。</li><li><strong>GPT‑6.2 对照与接入契约｜深入学习，半天～2 天。</strong>先核长上下文费率、前缀状态与受阻样例，再比较产物质量和整项任务成本。</li></ol></section>
+</main>
+</body>
+</html>

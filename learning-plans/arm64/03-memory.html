@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>03 · 地址、访存与存储层次</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>03 · 地址、访存与存储层次</h1><p class="lead">先读正文和完整推导，再独立作答。标明平台与假设的地方决定了结论的适用范围。</p><div class="pager"><a href="02-compute.html">← 第 2 章</a><a href="README.html">总目录</a><a href="04-control.html">第 4 章 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#foundation">先建立基本概念</a></li><li><a href="#worked">逐步推导与硬件原理</a></li><li><a href="#practice">自测与推导练习</a></li></ul></nav><main id="content"><section id="foundation"><h2>先建立基本概念</h2>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h3>先算地址，再理解寻址模式</h3>
+<pre><code>uint64_t f(const uint64_t *a,
+           uint64_t i, uint64_t k) {
+    return a[i] + k;
+}</code></pre>
+<p>每个 uint64_t 占 8 字节，因此元素地址是 a + i × 8。假设参数位于 x0、x1、x2，且 a[i] 是合法访问，一种可行的指令序列是：</p>
+<pre><code>ldr x3, [x0, x1, lsl #3]
+add x0, x3, x2
+ret</code></pre>
+<p><code>lsl #3</code> 表示左移 3 位，即乘 8。这一寻址形式让 LDR 同时表达基址加缩放索引，但不代表硬件中“计算地址”这项工作消失。不同访存指令允许的偏移范围、缩放和写回形式有各自限制，不能任意组合。<a href="README.html#ref-a64">[1]</a></p>
+<h3>load/store 设计意味着什么</h3>
+<p>A64 的普通整数算术主要操作寄存器，读取或写入内存需要访存指令。相较之下，x86-64 的部分算术指令允许一个内存操作数。这是 ISA 表达形式的差别；后者在硬件内部仍须完成访存与计算，不能仅凭汇编行数判断工作量。RISC-V 等也采用 load/store 风格，因此这并非 ARM 独有。</p>
+<h3>缓存和 TLB 解决不同的问题</h3>
+<p>普通用户程序通常使用虚拟地址。TLB 缓存地址翻译，减少反复查页表的成本；数据缓存保存近期使用的内存数据，减少访问更远存储层次的成本。缓存通常以缓存行为单位传输数据，因此连续访问常能利用空间局部性。缓存行大小、容量和命中延迟依具体 CPU 而定。</p>
+<p>对齐描述地址与访问宽度或其他边界的关系。例如地址是 8 的倍数时，可称其按 8 字节对齐。普通 AArch64 内存上的许多访存支持未对齐地址，但不同指令、内存属性和系统设置有约束，跨缓存行或页也可能增加成本；不能推广为“所有访问都必须对齐”或“未对齐完全免费”。</p>
+<h3>编译器能做什么</h3>
+<p>编译器可以折叠地址计算、调整循环访问和尽量保留寄存器中的值，但移动访存必须考虑别名。例如 <code>*p = 1; x = *q;</code> 中，若 p 与 q 可能相同，交换两次访存可能改变 x。别名分析提供合法性信息，缓存模型主要影响收益判断；两者解决不同问题。</p>
+<p class="note"><strong>寄存器溢出：</strong>可同时保留的值多于可分配寄存器时，编译器可能将部分值保存到栈中，需要时重新加载。这称为 spill/reload；它和数值运算溢出不是同一个概念。</p>
+
+
+</section>
+<section id="worked"><h2>逐步推导与硬件原理</h2>
+
+<h3>把 a[i] 的每个数字算出来</h3>
+<p>继续用本章的 f(a,i,k)。设 a 的起始虚拟地址为 0x1000，i=3，k=10，a[3]=7。每个元素 8 字节，所以偏移为 3×8=24，即十六进制 0x18；读取地址是 0x1018。</p>
+<ol><li>进入函数：x0=0x1000，x1=3，x2=10。</li><li>LDR 用 x0+(x1&lt;&lt;3) 形成地址 0x1018，从那里读取 8 字节，把整数 7 放到 x3。</li><li>ADD 把 7+10=17 写入 x0；此时 x0 不再保存 a 的起始地址，而保存返回值。</li><li>RET 返回；a[3] 没被修改，因为序列中没有向该数组的存储。</li></ol>
+<p>若把元素改为 uint32_t，偏移缩放从左移 3 变成左移 2，载入目标常使用 W 寄存器。若返回类型仍是 uint64_t，则零扩展的加载结果可继续进行 64 位加法。若元素改为 int32_t 并要保留负值语义，可能需要 LDRSW 等符号扩展加载，不能仅仅把 x 改成 w 后结束分析。</p>
+<h3>地址与地址指向的内容，必须分开</h3>
+<pre><code>add x3, x0, #24
+// x3 是一个地址；还没有读取该地址的数据
+ldr x4, [x3]
+// x4 是从该地址处加载的 64 位内容</code></pre>
+<p>两行可以在条件合适时合并成 <code>ldr x4, [x0, #24]</code>。合并减少了显式地址计算指令，但没有取消地址形成、地址翻译、缓存查询这些硬件工作。对于全局符号，代码在运行前往往不知道最终装载地址，因此还会看到 PC 相对的地址构造与链接重定位。本阶段只需知道：构造地址与访问对象是两项不同语义，符号地址也未必能用一条立即数装下。</p>
+<h3>缓存行不是 C 数组元素</h3>
+<p>为了说明空间局部性，假设一个教学用系统的缓存行为 64 字节，数组起始地址正好在行边界，元素为 8 字节。那么同一行能容纳 8 个连续元素。顺序读取 a[0] 后，该行被带入，后续 a[1]—a[7] 可能从缓存命中取得。这里的 64 是假设，不是所有 AArch64 处理器的固定规格，命中也受容量、冲突和其他访问影响。</p>
+<p>若每隔很远读取一个元素，即使每次只取 8 字节，也可能让硬件带入整行但只用其中小部分。若还跨越许多虚拟页，就可能同时给 TLB 造成压力。优化因此不能只问“加载了多少字节”，还要问访问顺序、跨度和重用间隔。</p>
+<h3>为什么 TLB miss 不等于缺页</h3>
+<p>TLB 只缓存最近的一部分地址翻译。某个翻译没在 TLB 中，不等于那个虚拟地址无效；硬件或系统可通过页表找到已有映射并填充 TLB。缺页异常则涉及映射不存在、权限不满足等需要系统处理的情况。缓存数据命中、TLB 命中、页映射有效是相关但不同的问题。</p>
+<h3>一段不能任意调换的访存</h3>
+<pre><code>*p = 1;
+x = *q;</code></pre>
+<p>如果 p==q，原顺序读出的 x 是 1；先加载再存储可能读到旧值。别名分析能证明二者不重叠时，才可能解除这项依赖；volatile、原子和其他约束还需另行处理。处理器也有处理访存依赖的机制，但硬件猜测和回滚不等于编译器可以永久改变程序语义。</p>
+<p>寄存器分配产生的栈 spill 本质上也会增加这样的访存。假设一个值刚算出来，立刻存到栈，下一步又读回：即便栈数据通常很热，这些操作仍占用指令、地址形成和加载存储资源。“缓存命中”不是“完全免费”。</p>
+<p class="note"><strong>本章的可迁移模型：</strong>先检查指针有效性和访问宽度，再推导地址与依赖，最后讨论缓存与资源。ISA 的寻址模式决定可怎样编码，微架构决定实际代价，语言语义决定哪些重排合法。</p>
+
+</section>
+<section id="practice"><h2>自测与推导练习</h2>
+<div class="exercise quiz" id="quiz-3">
+<h3>自测 3 · 为什么不能根据出现一条 LDR，就给它标上固定的运行成本？</h3>
+<form hidden novalidate>
+<label class="quiz-label" for="quiz-3-input">写下你的解释</label><textarea id="quiz-3-input" name="explanation" rows="4" placeholder="先用自己的话解释，再对照参考答案。"></textarea><p class="quiz-hint">解释题供自行对照，不自动评分。输入仅留在当前页面，刷新或关闭后不保证保留。</p>
+<div class="quiz-actions"><button type="submit" aria-controls="quiz-3-answer" aria-expanded="false">查看参考答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="quiz-3-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>数据可能命中不同级缓存，也可能需要地址翻译或等待前面的存储与依赖。延迟还可能被其他独立工作覆盖。具体成本依 CPU、数据位置和上下文而定；汇编能说明有一次加载，却不能独自说明本次运行耗时。</p></details>
+</div><div class="exercise quiz" id="worked-3"><h3>纸笔练习 · 先推导，再对照</h3><p>输入：a=0x2000，uint64_t 元素，i=5，k=9，a[5]=12。求加载地址和返回结果；若改为 uint32_t，保持 i=5，地址如何变化？</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="worked-3-input">你的推导</label><textarea id="worked-3-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-3-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-3-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>64 位元素偏移 5×8=40=0x28，加载地址 0x2028，结果 12+9=21。32 位元素偏移 5×4=20=0x14，地址为 0x2014。检查：先用字节大小独立算地址，再对照移位 3 或移位 2 的寻址表达。这里假设访问有效；无法由这些数字判断缓存是否命中。</p></details></div>
+</section>
+<div class="pager"><a href="02-compute.html">← 第 2 章</a><a href="README.html">总目录</a><a href="04-control.html">第 4 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-11-08</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header>
+  <p><a href="../../index.html">学习首页</a> · <a href="index.html">分类目录</a></p>
+  <h1>AI 前沿日报｜2026-11-08</h1>
+</header>
+<nav aria-label="本页目录"><ul>
+  <li><a href="#overview">今日总览</a></li>
+  <li><a href="#industry">业界进展</a></li>
+  <li><a href="#systems">系统与编译器进展</a></li>
+  <li><a href="#github">GitHub 高价值项目洞察</a></li>
+  <li><a href="#research">科研进展</a></li>
+  <li><a href="#focus">本期最值得关注</a></li>
+</ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<ul>
+  <li><strong>vLLM 的 CUDA wheel 解除了对单一 LibTorch 二进制版本的绑定。</strong> 迁移跨越自有扩展和外部内核，技术复盘给出了分阶段构建、稳定算子注册和整包符号检查的做法。</li>
+  <li><strong>NeMo RL 权重更新可以按训练与推理的分片直接传输。</strong> NCCL M2N 把副本间的部分复制移到 NVLink 域内，降低跨网流量。NeMo 的实验路径保留了常规广播来处理其他参数。</li>
+  <li><strong>BioBasicsBench 给“证据不足”单独计分。</strong> 原始仪器输出和对照组错误能揭示经过整理的图表题遗漏的失败类型。</li>
+</ul>
+</section>
+<section id="industry">
+<h2>业界进展</h2>
+<h3 id="gemini-carbon">Gemini 4 Carbon 在 Fairwind 中开始受控开放</h3>
+<p><strong>质量 B｜重要性高｜证据 M2（外部评测）｜Personal Utility 高｜建议了解即可（5～20 分钟）。</strong> 补报 Google 10 月 28 日公告。Carbon 延续 Argon 的长任务方向，优先向部分网络防御伙伴提供。官方在未加防护的测试中分别报告 SEC-bench Pro 88.2%、ExploitGym 54.8% 和 CWE-bench 71.0%。三项对应发现、验证和修复，分母和执行条件各异。用这些结果做选型时，需另外对照实际部署的授权范围、工具访问与修复验证。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-carbon/">Google 发布说明</a></p>
+<p>外部评测补足了一部分长任务与成本证据。Artificial Analysis 的对比页列出 Carbon High 与 Argon High 在 Terminal-Bench 4.0 为 65% 与 57%。该机构同时记录不同推理档位的等待与用量差异。Medium 在其 Intelligence Index 中平均每任务约 25 分钟、6.59 美元，计量的是该套任务与其计价口径。Google 公告给出的计划首发价为每百万输入及输出 token 分别 2 美元和 10 美元，优惠期后为 4 和 20 美元。实际项目要按工具循环的总用量和完成时间估算成本。<a href="https://artificialanalysis.ai/models/comparisons/gemini-4-carbon-vs-gemini-4-argon-vs-gpt-6-1-sol-vs-claude-opus-5-5-vs-gpt-6-astra">外部模型对照</a> · <a href="https://artificialanalysis.ai/models/gemini-4-carbon-medium">Medium 测量</a></p>
+<p>外测资料列出 100 万 token 上下文和多模态输入。一般开发者的公开 API 准入、工具接口和生产限制仍缺具体交付证据。现阶段可用同一套仓库任务比较完成率、耗时和权限边界，等到公开交付后再评估是否替换当前模型。<a href="https://artificialanalysis.ai/models/comparisons/gemini-4-carbon-vs-gemini-4-carbon-low">外测规格</a> · <a href="https://deepmind.google/fairwind-program/">Fairwind 准入说明</a></p>
+
+<h3 id="gemini-omni">Gemini Omni 1.2 Flash 将单段视频延长到 15 秒</h3>
+<p><strong>质量 B｜重要性中｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> 补报 Google 11 月 5 日的正式发布。Gemini API 和 Gemini for business 开放 1.2 Flash，单段原生生成上限由 10 秒增至 15 秒，可按秒选择 3～15 秒。720p 标价为每秒 0.07 美元，较 1.1 Flash 降低 30%。单次 15 秒输出按该标价约 1.05 美元，迭代预算还取决于重试、后续编辑及升分辨率的用量。<a href="https://blog.google/innovation-and-ai/technology/developers-tools/introducing-gemini-omni-1-2-flash/">Google 发布说明</a></p>
+<p>模型接收文本、图像、音频和视频，支持用参考素材约束生成并接续编辑。发布页提供了人物、衣物和镜头保持的对照示例，尚缺统一提示集上的延迟、一次通过率和编辑后漂移统计。做批量视频工作流时，可把单段时长、每个可用片段的总成本和跨轮参考一致性列为独立验收项。涉及改动人物语音时，模型卡列出了当前的功能限制。<a href="https://deepmind.google/models/model-cards/gemini-omni-1-2-flash/">模型卡</a></p>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<h3 id="libtorch-abi">vLLM 迁移 LibTorch 稳定 ABI，兼容边界落在整个 CUDA wheel</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> vLLM、Red Hat 和 Meta 团队于 11 月 6 日发布迁移复盘。对应 v0.33.0 wheel 已于 11 月 2 日交付。此前，即便 C++ API 的写法保持一致，扩展也可能因 LibTorch 符号或类型布局变化而需要重建。迁移后，CUDA wheel 可在满足其他运行条件时复用到兼容的 PyTorch 版本。<a href="https://vllm.ai/blog/2026-11-06-stable-abi-cuda">迁移复盘</a> · <a href="https://pypi.org/project/vllm/0.33.0/">发布文件</a></p>
+<p>边界由稳定 C shim、C++ 包装层和纯头文件工具组成。第一阶段单独构建 <code>_C_stable_libtorch</code>，把 <code>permute_cols</code> 等算子逐个迁入，保留 Python 调用所用的 <code>torch.ops._C</code> 命名空间。<code>TORCH_TARGET_VERSION</code> 约束允许使用的接口版本，<code>STABLE_TORCH_LIBRARY</code> 与 <code>TORCH_BOX</code> 通过 dispatcher 跨过类型边界。暂缺稳定 SymInt 与 autograd 接口时，meta 函数或 autograd 包装可留在 Python。<a href="https://github.com/vllm-project/vllm/pull/31509/files">首阶段构建与注册变更</a></p>
+<p>迁移中期，自有扩展已经只使用稳定接口，FlashMLA、FlashAttention 和 DeepGEMM 等随包扩展仍引用不稳定符号。DeepGEMM 的一个接口原先通过 pybind11 接受 Python 元组，迁移时由 Python 解包，再将两个张量传给 dispatcher 注册的算子。这既保留外层调用形态，也把跨库接口收窄到可审计的签名。部分依赖通过 vLLM fork 完成交付，上游进度各异。<a href="https://vllm.ai/blog/2026-11-06-stable-abi-cuda">依赖迁移与 DeepGEMM 案例</a></p>
+<p>作者展示的最终符号审计覆盖 13 个扩展，样本报告最低 LibTorch 为 2.13，限制来自 QuTLASS 使用的符号。v0.33.0 的发行组合则升级到 PyTorch 2.14，并将发布的 CUDA wheel 和镜像收敛到 CUDA 13.0。符号审计的最低版本、Python 依赖解析和实际 GPU 运行分别需要检查。文章报告迁移中未观察到明显运行时回退，dispatcher 查找和装箱在反复启动极短 kernel 的 eager 路径仍可能可见。CPU 与 ROCm 的迁移在文章中列为后续工作。<a href="https://github.com/vllm-project/vllm/releases">发行约束</a> · <a href="https://vllm.ai/blog/2026-11-06-stable-abi-cuda">审计与开销说明</a></p>
+<p>读完首阶段补丁和迁移前后的整包审计输出，可以为自己的 PyTorch 扩展设计验收顺序。先保留既有算子调用与结果作为基线，再逐个替换二进制边界，最后分别验证 wheel 的符号、安装依赖、算子结果与短 kernel 延迟。这个顺序适合现在需要跨 PyTorch 版本维护同一套扩展的人。</p>
+
+<h3 id="reshard">NCCL M2N 按分片交集更新推理权重</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> NVIDIA 11 月 6 日发布技术说明，解释 NeMo RL 的实验性 refit 路径。训练端和推理端可用不同的张量、专家、流水线或数据并行布局。传统 gather-and-broadcast 先汇集再广播，推理副本可能在较慢的网络上反复收到同一数据。Reshard 用全局形状、设备网格和 placement 描述两端，只传每个源分片与目标分片相交的区域。NeMo 集成在 7 月已合入，本期增量是公开的技术复盘和多配置测量。<a href="https://developer.nvidia.com/blog/accelerating-reinforcement-learning-weight-refit-with-the-reshard-collective/">NVIDIA 技术说明</a> · <a href="https://github.com/NVIDIA-NeMo/RL/pull/2971">NeMo RL 合入记录</a></p>
+<p>以源 TP4、目标 TP2×DP2 且目标同处一个 NVLink 域为例，每个训练分片在跨网链路上传一次，各目标 rank 再在域内交换互补部分，拼出两个完整的 TP2 副本。直接 P2P 要向两份副本分别发送，跨网传输数为八次。域内互换与跨网接收可以流水化，收益随副本所在拓扑和实际瓶颈变化。<a href="https://github.com/NVIDIA/nccl-extensions/tree/main/nccl_m2n">NCCL M2N 库与公共接口</a></p>
+<p>NeMo 只把覆盖字节数最大的部分 FFN 投影送入快速路径。注意力、嵌入、路由器、共享专家等参数继续经打包广播并进入后端原有的加载逻辑。涉及量化时，快速路径可在源端反量化，用 BF16 传递逻辑权重，再在接收端按本地布局重排或重量化。权重和对应尺度必须一起提交，避免旧尺度覆盖新尺度。当前实验路径要求训练与推理分离，并按 Megatron、生成后端、分片与精度支持表配置。<a href="https://docs.nvidia.com/nemo/rl/nightly/design-docs/nccl-reshard-refit.html">NeMo 设计与支持矩阵</a></p>
+<p>作者比较了四组配置的 refit 延迟。DeepSeek V3 671B 在 H100 上从 14.9 秒降至 2.6 秒，在 GB200 上从 6.1 秒降至 2.3 秒，两者分别对应约 5.7 倍和 2.7 倍。同一模型在两套机器上收益差异明显。Qwen3.8 2.4T BF16 的 4.3 秒是单独的 refit 微基准。要估算整体训练时间，还需测量权重更新频率、rollout 等待、同步点以及重建通信组时的恢复开销。<a href="https://developer.nvidia.com/blog/accelerating-reinforcement-learning-weight-refit-with-the-reshard-collective/">表 2 与基准口径</a></p>
+<p>阅读建议从 PR 的两卡 smoke test 开始。测试环境没有原生 M2N 算子时会走 Python 精确传输，覆盖参数映射、快速路径编排和杂项广播。要验证跨节点加速，应单独确认原生算子已启用，并用相同布局、精度与参数覆盖比较常规广播。由此可以区分测试通过所证明的权重更新正确性，以及网络优化所需要的独立证据。<a href="https://github.com/NVIDIA-NeMo/RL/pull/2971/files">实现和测试入口</a></p>
+
+<h3 id="flux-visualgen">FLUX 3 VisualGen 给出图像生成延迟的分阶段测量</h3>
+<p><strong>质量 B｜重要性中｜证据 M1｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> NVIDIA 11 月 6 日的教程在单卡 B200、2048×2048 的 NVFP4 Base 测试中测得去噪占总时间约 97%。作者把编译、NVFP4、融合 GEMM、稀疏注意力和缓存组合后，相对未编译的 BF16 基线，文生图由 22.36 秒降到 6.46 秒，图生图由 54.64 秒降到 12.28 秒。选择某个算子时更适合看固定精度的对照。例如 Base 的 VC-Attention FP8 在文中约为 1.18 倍，并伴随可感知差异指标变化。示例与 YAML 可以用于阅读配置，有限提示词的 LPIPS 结果仍不足以说明编辑指令遵循和质量在不同任务中保持稳定。<a href="https://developer.nvidia.com/blog/speed-up-image-generation-with-flux-3-image-klein-on-nvidia-blackwell-gpus/">测量与配置</a> · <a href="https://github.com/NVIDIA/TensorRT-LLM/blob/feat/flux3-image-klein/examples/visual_gen/models/flux3.py">示例入口</a></p>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<h3 id="biobasicsbench">BioBasicsBench 将对照组和证据不足纳入评分</h3>
+<p><strong>质量 B｜重要性中｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> OpenAI 与 Ligo 于 11 月 6 日公布 100 项湿实验数据解读任务，输入包括原始胶图、显微镜堆栈与仪器导出文件。评分细则分别给结论、测量、理由或证据不足判断计分。每个模型配置对同一任务尝试五次，置信区间以整项任务为单位重采样，保留同题重复结果的关联。<a href="https://openai.com/index/measuring-how-ai-agents-handle-wet-lab-science/">评测方法与结果</a></p>
+<p>在双方报告的 xhigh 配置下，GPT‑6 Astra 与 GPT‑5.6 Sol 平均得分分别为 66.7% 和 43.8%。这是部分得分的平均值，推理设置也可能对应不同预算。文章中的一例显示，Astra 正确分出了两组 PCR 条带，却把哪组对应成功克隆判断反了。工程评测可借用这种拆分，把提取观测、使用对照和得出结论分别判分。当前公开正文提供样例和统计，完整任务集与评分资产的可复跑性仍待确认。<a href="https://openai.com/index/measuring-how-ai-agents-handle-wet-lab-science/#where-models-still-fall-short">原始失败案例</a></p>
+</section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol>
+  <li><strong>vLLM 稳定 ABI。</strong> 读首阶段构建补丁与整包符号审计，练习区分 API、LibTorch ABI、CPython ABI 与发行依赖，约 1～3 小时。</li>
+  <li><strong>NeMo RL 权重 refit。</strong> 手算 TP4 到 TP2×DP2 的数据流，再对照 Python smoke test 和原生 NCCL 测量，约 1～3 小时。</li>
+</ol>
+</section>
+</main>
+<footer><a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

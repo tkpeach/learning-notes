@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-11-09</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header>
+  <p><a href="../../index.html">学习首页</a> · <a href="index.html">分类目录</a></p>
+  <h1>AI 前沿日报｜2026-11-09</h1>
+</header>
+<nav aria-label="本页目录"><ul>
+  <li><a href="#overview">今日总览</a></li>
+  <li><a href="#industry">业界进展</a></li>
+  <li><a href="#systems">系统与编译器进展</a></li>
+  <li><a href="#github">GitHub 高价值项目洞察</a></li>
+  <li><a href="#research">科研进展</a></li>
+  <li><a href="#focus">本期最值得关注</a></li>
+</ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<ul>
+  <li>MuJoCo 4.0 将预测接触接入原有约束求解器，并把塑性形变纳入模拟状态。升级时值得复核时间步、接触和状态恢复。</li>
+  <li>EdgeKernelBench 公开了端侧内核任务、计时器和分层优化流程。它提供了在不同设备上做同条件测量的样例。</li>
+  <li>MaskRay 的 C++ 滑道题用槽外空位数证明部分状态不可达，再用双向 BFS 求最短路。</li>
+</ul>
+</section>
+<section id="industry">
+<h2>业界进展</h2>
+<p>本窗口该部分无重要新增。</p>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<h3 id="four-color-slide">四色滑道用容量不变量缩小搜索空间</h3>
+<p><strong>质量 B｜重要性中｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> MaskRay 11 月 7 日发表的题解把竖槽和台阶编码成至多 53 位的状态。取放可逆，因此可按无向状态图做双向 BFS。更值得复用的是搜索前的不可达判定。若每槽容量为 <var>h</var>、有 <var>n</var> 槽且共有 <var>nh</var> 颗珠子，当槽内自底向上第 <var>k</var> 颗成为顶珠时，槽外剩余空位数为 <var>n</var> − <var>h</var> + <var>k</var>。该值为零时无法移出，初末两态的冻结层不同便可立即拒绝。两端仍要逐层扩展，才能用首次相遇证明最短距离。文章明确标注这是一次 Opus 5.5 出题与编程案例，随机对拍和耗时来自该案例。<a href="https://maskray.me/blog/2026-11-07-four-color-slide-puzzle">题解、证明与 C++ 实现</a></p>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<h3 id="mujoco-4">MuJoCo 4.0 将预测接触接入约束求解器</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> MuJoCo 4.0 的正式发布标注 11 月 6 日，维护者在 11 月 7 日发布版本概览。该版提供预测接触、弹塑性和拆分后的 Python 包。本次值得优先核对的是接触与状态的语义，因为它们会直接改变既有机器人场景的轨迹和恢复结果。<a href="https://github.com/google-deepmind/mujoco/releases/tag/4.0.0">正式发行说明</a> · <a href="https://github.com/google-deepmind/mujoco/discussions/3773">维护者版本概览</a></p>
+<p>离散碰撞检测只看每个时间步采样的位姿。快速物体可能在两次采样之间越过薄障碍，两个采样点都没有重叠。启用 <code>speculative</code> 后，碰撞粗筛按线速度和角速度扩展扫掠范围，再对候选对保守推进以估计步内首次接触时刻。射线检查排除中途被其他几何体挡住的接触，随后把估计时刻转换为合成接触距离，交给原有约束求解器处理。<a href="https://mujoco.readthedocs.io/en/stable/computation/speculative.html">预测接触算法</a> · <a href="https://github.com/google-deepmind/mujoco/commit/89daf8d19">开关、样例和测试改动</a></p>
+<p>扫掠使用步前速度。一步内突然施加的大力或其他约束造成的加速，可能让先前的预测漏掉实际穿透。开启后，每步开销还随高速物体和候选对增加。较大的时间步有机会减少总步数，是否节省总时间仍取决于场景。公开材料提供实现、样例和测试，尚无可支持通用加速结论的独立测量。<a href="https://mujoco.readthedocs.io/en/stable/computation/speculative.html">开销和适用边界</a></p>
+<p>弹塑性使关节、肌腱或柔性体在超过屈服条件后保留形变。引擎把这一历史状态存进 <code>mjData.plastic</code>，并提供 <code>mjSTATE_PLASTIC</code>。自定义快照若只保留位置和速度，应核对恢复所需的状态位。升级旧模型也要检查肌腱绕行的 <code>sidesite</code> 语义，该版本按经过侧点的参考路径确定绕行一侧。部署方面，<code>mujoco-core</code> 提供最小绑定和 C 库，<code>mujoco-studio</code> 提供 Studio 与 Filament 绑定，默认 <code>mujoco</code> 安装两者。<a href="https://github.com/google-deepmind/mujoco/releases/tag/4.0.0">状态、模型及打包变更</a></p>
+<p>可从仓库的薄障碍样例开始，固定初始位姿、速度和随机种子，在同一场景比较原路径、启用预测接触和减小时间步三种配置，记录穿透次数、接触时序和总耗时。再选一个塑性样例做保存与恢复对照，检查恢复前后后续轨迹。这两项检查能区分接触算法的数值取舍，以及快照漏存历史状态造成的差异。<a href="https://github.com/google-deepmind/mujoco/tree/4.0.0/model/speculative">发布版本的样例</a></p>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<h3 id="edgekernelbench">EdgeKernelBench 用同条件计时评价端侧内核优化</h3>
+<p><strong>质量 B｜重要性中｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> 论文初版发布于 10 月 17 日。它用 TVM 0.23.0 统一描述 CPU／LLVM、CUDA 和 OpenCL 上的任务，LEKA 将优化分成图、张量程序和设备代码层，再用实机反馈筛选候选。作者在 69 个任务实例上用相同底模、评估器和分级时限对比纯 Claude Code。超过 TVM 基线的比例从 26.1% 到 43.5%，这一比例只覆盖所选任务。<a href="https://arxiv.org/html/2610.24648">论文与实验协议</a></p>
+<p>本次复评确认仓库提供任务、LEKA 和评估实现。配对计时器把设备、编译器、运行时、会话和测量边界写进同一个契约，交替测量两边，并以稳健变异系数筛查不稳定计时。计时区间与编译、部署耗时分别记录。可从 <code>paired_timing.py</code> 和数值策略入手，迁移这些约束到自己的端侧 microbenchmark。当前仓库明确排除论文的部分实验驱动、调优基线数据库和历史输出，因此复用评估器与复跑论文整表是两件事。<a href="https://github.com/pillor9/EdgeKernelBench">作者仓库及资产范围</a> · <a href="https://github.com/pillor9/EdgeKernelBench/blob/main/EdgeKernelBench/pipeline/workflow/paired_timing.py">配对计时实现</a></p>
+</section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol>
+  <li><strong>MuJoCo 4.0 的预测接触。</strong> 用薄障碍示例比较接触、时间步和算力开销，再核对塑性状态如何影响快照恢复，约 1～3 小时。</li>
+  <li><strong>EdgeKernelBench 的计时契约。</strong> 用同会话的配对数据检查正确性与波动，再判断候选是否快过基线，约 1～3 小时。</li>
+</ol>
+</section>
+</main>
+<footer><a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

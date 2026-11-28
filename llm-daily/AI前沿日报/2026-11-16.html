@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 前沿日报｜2026-11-16</title><link rel="stylesheet" href="../../assets/reading.css"></head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-16</h1><p>权限、调度与实现交付的边界</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<p>本期优先读 <a href="#tree-borrows">Tree Borrows</a>：一个底层模型同时面对优化正确性和现实兼容性，如何设计证据。两项 vLLM 进展则适合顺着调度和权重加载路径学习，合入状态已经变化，性能与质量结论仍需保留配置和实验边界。</p></section>
+<section id="industry">
+<h2>业界进展</h2>
+<p>本窗口该部分无重要新增。</p></section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<article aria-labelledby="kv-admission">
+<h3 id="kv-admission">vLLM：异步 KV 加载需要同时约束在途数量与每步启动数量</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>此前关注的 <a href="https://github.com/vllm-project/vllm/pull/61725">PR #61725</a> 已于 GitHub 标注的 11 月 10 日合入 main。新增实验选项 <code>--max-async-kv-loads-per-step</code>，默认 None。它限制一次调度启动多少次异步 KV 拉取；<code>--max-num-inflight-kv-loads</code> 则限制同时持有多少个加载任务。长 prompt 的整段 KV block 分配仍占用主线程，DP rank 又要等待最慢的 rank，因此“网络传输异步”并不消除 CPU admission 的突发开销。</p>
+<p>两种上限不能互相代替。在途上限过小会使接入跟不上到达率，过大又允许单步突发；每步上限过小同样会积压。实现把受限的异步加载请求放入独立等待队列，触及任一上限后，普通本地请求仍可继续接入。仅设置每步上限时，满 batch 下不会额外启动拉取，仍需在途上限配合。<a href="https://github.com/vllm-project/vllm/pull/61725/files">配置、队列和测试差异</a>提供了可检查的技术实体。</p>
+<p>证据必须分层：作者一次真实 CPU 调度测量中，64 个 140K-token 请求下，仅在途上限 64 的调用耗时 174.3 ms，叠加每步 2 个后为 5.8 ms；这不是 GPU 吞吐。16-rank 模拟中的尾延迟使用固定传输时长和线性耗时模型，也不是部署预测。旧端到端实验 460K→516K tok/s/GPU 同时含两项其他 CPU 修复，且早于在途上限实现；当前没有两上限组合的端到端实验。现在值得学的是“存量约束＋启动速率约束＋独立队列”的设计，部署时分别测队列等待、在途 KV 占用、调度耗时与真实 token SLO，不直接照搬作者参数。</p>
+</article>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="draft-eplb">
+<h3 id="draft-eplb">vLLM 异构 draft EPLB 合入：专家拓扑和权重加载必须一起处理</h3>
+<p class="meta">质量 B｜重要性高｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p><a href="https://github.com/vllm-project/vllm/pull/61395">PR #61395</a> 于 GitHub 标注的 11 月 13 日合入 main，改变了此前“草稿模型支持仍待合并”的判断。DeepSeek V4/V4.1 DSpark 的 target 与 draft 可以有不同的逻辑、冗余及物理专家数量；EPLB 不再要求两者拓扑完全相同，负载统计先展平归约，再按各模型形状恢复，重排也使用各自的专家参数。</p>
+<p>关键不只是放宽 shape 检查。draft 的冗余专家数可以显式配置；未配置时，只有拓扑匹配且数值有效才继承 target，否则计算满足 EP 整除约束的最小值。显式无效值会被拒绝。DSpark 有独立权重加载路径，一个 checkpoint 专家可能映射到多个物理副本，加载不能命中第一个副本后就退出。<a href="https://github.com/vllm-project/vllm/pull/61395/files">源码与测试</a>显示了状态、配置和 loader 的联动修改，适合沿真实调用路径学习。</p>
+<p>这是 main 的实现交付，不能据此宣布所有稳定发行包都已包含它，或 CSA2／FP4 KV 全链路已经验证。支持的 draft 在 target EPLB 开启时默认启用；Elastic EP 不兼容，单 rank draft 也有并行配置条件。作者 GSM8K 1,319 题结果为 0.902、无无效响应，但不能覆盖长上下文质量和并发稳定性；target 冗余权重加载还涉及 #59611。此前与 #62009 叠加的吞吐收益不能全归给本项。当前最值得检查的是专家数、映射、权重副本初始化与配置拒绝测试，独立端到端复跑仍待补齐。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<article aria-labelledby="tree-borrows">
+<h3 id="tree-borrows">重要会议优秀论文｜Tree Borrows：让 unsafe 语义与编译优化共同接受检验</h3>
+<p class="meta">质量 A｜重要性高｜M1｜个人价值极高｜深入学习，半天～2 天</p>
+<p><strong>经典补读，非今日发布。</strong>论文发表于 2025 年 6 月，获 <a href="https://pldi25.sigplan.org/details/pldi-2025-papers/42/Tree-Borrows">PLDI 2025 主会 Distinguished Paper</a>。它研究一个长期有效的问题：unsafe 代码可以绕过借用检查器，编译器又依赖引用的别名承诺进行优化，二者必须有共同的操作语义。本文把语义、优化证明与真实生态兼容性连在一起，适合当前学习 Rust、底层 runtime 和编译优化时深入阅读；获奖身份本身不代表独立复现。<a href="https://iris-project.org/pdfs/2025-pldi-treeborrows.pdf">开放全文</a>、<a href="https://plf.inf.ethz.ch/research/pldi25-tree-borrows.html">作者项目</a>。</p>
+<p><strong>方法增量是权限如何随访问变化。</strong>每个引用带有 tag，树记录 reborrow 的派生关系；同一 tag 在不同字节位置可以有不同权限。可变引用先处于 Reserved，首次本地写入后转为 Unique，允许表达 two-phase borrow；这里“本地”包括本引用及派生引用的访问，“外来”则来自祖先或其他分支。普通、未受保护的 Unique 遇外来读时转为 Frozen，保留读权限而失去写权限；外来写会使相关权限失效；内部可变性另有 ReservedIM 分支。这样既容纳更多实际代码，也避免 Stacked Borrows 中某些读操作一交换就引入 UB 的问题。raw pointer 继承来源引用的 tag，动态范围也仍受分配边界和其他内存安全规则约束。</p>
+<p><strong>函数边界需要更强的契约。</strong>仅在引用下次被使用时发现失效，不足以证明跨未知函数删除写操作：未知函数可能读到旧值后直接退出。protector 把参数引用的有效性要求延伸到整个调用期间，冲突可立即构成 UB；受保护的 Reserved 还记录外来读，阻止随后激活。退出 protector 时的隐式访问负责恢复证明所需的关系。可迁移的思想是：优化的正确性取决于哪些观察被语义禁止，以及这些禁止持续到何时，而不只取决于两段代码最终内存值是否相同。</p>
+<p><strong>兼容性证据有明确分母。</strong>作者对热门 crates 的测试先关闭别名检查，过滤既有 UB、不支持特性、失败和超时，再比较两个模型。29,990 个完成的 crate 共 674,748 项测试，460,182 项通过过滤；其中 Stacked Borrows 的别名违规为 6,568 项，Tree Borrows 为 3,023 项，减少约 54%，另有 31 项原先通过的测试被新模型拒绝。两个模型并非严格包含关系。这个数字衡量特定快照的测试兼容性，不能解释成修复了 54% 的安全漏洞、覆盖全部 FFI 或提升运行速度；Tree Borrows 的比较运行还有更多超时和少量 flaky tests。</p>
+<p><strong>证明与实验各有边界。</strong>Rocq／Simuliris 证明涵盖若干删除、插入和重排优化；激活写不能任意移动，普通无 protector 的变换证明仍受限制。相邻读交换另有顺序模型中的直接证明，不能扩成所有并发情形。论文没有形式化证明所有 safe Rust 都符合该模型，也没有建立与 LLVM <code>noalias</code> 的完整形式化对应。Miri 已有实现不等于它成为 Rust 的最终规范，更不等于检查通过就证明所有执行安全。</p>
+<p><strong>阅读路径。</strong>先读 §2 的权限状态机与 §3 的 protector，再看 §4 的过滤设计和 §5 的证明范围，最后对照 <a href="https://zenodo.org/records/15002703">开放 artifact</a> 中 Miri 的 <code>perms.rs</code>、<code>tree.rs</code> 与 pass／fail 用例。证明入口 README 将核心语义、受保护变换和相邻读交换分开列出，可以只追一条规则如何落到实现和证明。本期判断为 A，依据是可核查的方法、实验、实现及清楚局限；成熟度保守记 M1，未进行独立构建或生态实验复跑。先用半天理解语义与反例；全量实验按作者说明需集群、约两周，学习时没有必要先重跑 30,000 个 crate。</p>
+</article>
+</section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol><li><strong>Tree Borrows｜深入学习，半天～2 天。</strong>把 Reserved→Unique→Frozen 的状态变化与 protector 对照起来，再检查它们分别允许什么优化、拒绝什么反例；这是比记住单条 unsafe 规则更持久的编译器判断框架。</li><li><strong>vLLM KV admission｜立即学习，1～3 小时。</strong>画出远程 KV 等待、加载与本地接入队列，分别解释在途上限和每步上限如何影响积压与尾延迟，保留默认未启用的主路径。</li></ol></section>
+</main>
+</body>
+</html>

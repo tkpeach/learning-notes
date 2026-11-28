@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AI 前沿日报｜2026-11-20</title><link rel="stylesheet" href="../../assets/reading.css"></head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header><p><a href="index.html">日报目录</a> · <a href="../../index.html">学习首页</a></p><h1>AI 前沿日报｜2026-11-20</h1><p>任务成本、宿主隔离与流式协议契约</p></header>
+<nav aria-label="本页目录"><ul><li><a href="#overview">今日总览</a></li><li><a href="#industry">业界进展</a></li><li><a href="#systems">系统与编译器进展</a></li><li><a href="#github">GitHub 高价值项目洞察</a></li><li><a href="#research">科研进展</a></li><li><a href="#focus">本期最值得关注</a></li></ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview"><h2>今日总览</h2>
+<p>本期以 <a href="#neon">Gemini 4 Neon 的任务成本与 harness 条件</a>、<a href="#sandbox">Codex 的操作系统隔离链路</a>为重点。芯片设计、交互世界模型、采集数据路径与流式 parser 都有可学习的技术边界；判断收益时，要分别核对功能约束、实现路径与测量口径。</p></section>
+<section id="industry"><h2>业界进展</h2>
+<article aria-labelledby="neon"><h3 id="neon">Gemini 4 Neon：在 frontier 能力与整项任务成本之间增加一档选择</h3><p class="meta">质量 A｜重要性高｜个人价值极高｜深入学习，半天～2 天</p>
+<p>Google 于 11 月 18 日发布 Gemini 4 Neon，本期补充这次模型发布。它从 Carbon 适配而来，定位于频繁执行的复杂编码、分析与企业工作流。变化重点是完成任务的质量、时间和成本组合：默认 high 档在 Artificial Analysis Intelligence Index 上较 Carbon 的任务成本低 32%；xhigh 档取得 61 分、总体第三。两组结果对应不同推理强度，不宜合并成“默认档第三且全面便宜 32%”。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/">官方发布与分档说明</a>。</p>
+<p>最值得拆解的是模型与 harness 的贡献。SWE-sweep 上，同一 Neon 的 mini-SWE 配置为 12.8%，Antigravity 配置为 39.0%；方法说明使用 subtask-weighted reward，后者默认支持跨仓库展开的 subagent 工具。因此这不是严格全任务通过率，也不是只换模型权重带来的三倍提升。Terminal-Bench 4.1 的 65.2% 来自 Artificial Analysis、公开 Antigravity-CLI 1.5.9，使用 cheating-adjusted accuracy；FrontierCode 2.0 的 46.2% 则采用 high。比较自用编码助手时，应先对齐工具、推理档位、重试、时间预算和验收规则。<a href="https://deepmind.google/models/evals-methodology/gemini-4-neon/">逐项评测方法</a>。</p>
+<p>它支持文本、图像、音频和视频输入，1M 是输入输出共用的上下文窗口。模型卡列同步输出默认上限 64K，background long decode 可到 1M，但不能再与 1M 输入叠加。长上下文容量也不等于所有长度都保持同样可靠：GraphWalks 测试覆盖 256K～1M 的 200 个问题，仍只是特定结构化长上下文任务。卡中没有公开可供本地部署的权重或完整训练细节；这次是服务模型发布。<a href="https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Neon-Model-Card.pdf">模型卡：输入输出、部署与局限</a>。</p>
+<p>价格为每百万 token 输入 3 美元、缓存输入 0.15 美元、输出 15 美元。相比昨日介绍的 Sol 的 2／0.1／10，Neon 的对应单价高 50%；相比 Astra 的 8／0.4／40 则低很多。不能据单价给模型排性价比：长推理、失败重做、工具和缓存命中都会改变成功任务成本。官方称更快完成工作，但这里没有足以给出统一端到端加速倍数的独立延迟对照。最有用的试法是保留一组真实多文件修改与分析任务，同时记录正确完成率、人工修正、总费用和墙钟时间。</p>
+<p>可用性也分渠道：Gemini API 付费层、AI Studio、Gemini for business 开始推出；Antigravity 与 Gemini app 面向符合条件的 Pro／Ultra 用户。cyber 版本给 Fairwind 成员的访问仍在后续推出阶段，不能当作全部 API 用户已可用。安全评测中的 Gray Swan 0% 攻击成功率有固定攻击集和实时防护条件；方法文另指出部分 cyber 能力评估关闭缓解措施。不能把能力测试与安全防护测试拼成无条件安全承诺，完整 Neon Safety & Security 报告在模型卡中仍标为未来补充。</p>
+<p>现在值得投入的原因，是它提供了与 Sol／Astra 直接相关的部署决策对照。先读评测方法中的 Agentic Coding 和 Long Context，再看模型卡的输出与安全边界；学完应能区分模型能力、harness 收益和预算配置，并设计一份可复查的模型替换比较。暂不必逐一追排行榜或复刻演示。</p>
+</article>
+<article aria-labelledby="chip"><h3 id="chip">OpenAI 披露 RTL 优化结果：生产芯片收益与 RISC-V 评测须分开</h3><p class="meta">质量 B｜重要性高｜个人价值高｜立即学习，1～3 小时</p>
+<p>11 月 18 日的技术说明给出两类证据：Jalapeño 向量／矩阵单元的标准单元面积分别约降 13%／10%，称已在 silicon bring-up 验证；与 AMD 合作则报告旗舰 GPU IP 上最高 14% 的 PPA 改进，部分修改已送制造或纳入生产设计文件。14% 不是整颗 GPU 吞吐增长；这些生产数据仍主要依赖团队与合作方披露。<a href="https://openai.com/index/advancing-chip-design-with-our-models/">原始结果与评测定义</a>。</p>
+<p>公开核对思路来自另外的 PicoRV32／Ibex 任务：约 112K token 预算，仿真检查失败或面积超过原核 16 倍记零，通过后用隐藏负载 IPC 的几何均值乘 Yosys 估计频率，再按各核最佳观测值归一化。它支持比较指定条件下的探索能力，不能当作生产芯片签核。按规格重写胜过改旧 RTL，部分原因可能是允许省去计数器和额外指令；没有同功能、紧面积约束与物理综合后时序，不能断言重写普遍更优。</p>
+<p>对 EDA 学习，重点追“候选 RTL→行为验证→PPA 反馈→再搜索”的闭环。学完能区分功能约束、综合估计和硅验证三种证据，并为 agent 优化建立失败即淘汰的验收门槛。尚缺完整公开生产案例、独立复跑与端到端成本，保留 B 级。</p>
+</article>
+<article aria-labelledby="genie"><h3 id="genie">Genie 4 进入 Project Genie：原生音频与会话内编辑开始提供体验</h3><p class="meta">质量 B｜重要性高｜个人价值中｜了解即可，5～20 分钟</p>
+<p>Google 11 月 18 日宣布向符合条件的 AI Ultra 用户推出 Genie 4：探索途中可用文字改变环境，并生成随场景变化的原生音频。Project Genie agent 另负责组合多模态模型、准备场景与音乐，社区 gallery 可探索与 remix。产品编排能力与世界模型本身的能力应分别判断。<a href="https://blog.google/innovation-and-ai/models-and-research/google-deepmind/genie-4-now-available-project-genie/">官方体验与限制</a>。</p>
+<p>同篇中的“最长三分钟／从 60 秒提升”、360 度 panorama grounding 和 world chaining 明确属于更新后的 Genie 3，不能直接当作 Genie 4 的时长规格。Pro 用户目前是加入候补名单；公告没有交付通用世界模型 API 或开源权重。</p>
+<p>官方仍列出相机延迟、复杂物理交互、音频精确度与长期场景持久性等研究问题。现在值得了解的是实时生成如何引入交互、状态与音画同步约束，而非把可游览画面当作可靠物理模拟器。缺可复现控制／物理基准及独立证据，暂不投入系统复现。</p>
+</article>
+<article aria-labelledby="policy"><h3 id="policy">OpenAI 11 月 20 日规则生效：模型访问中介与普通应用的边界已明确</h3><p class="meta">质量 B｜重要性高｜个人价值高｜了解即可，5～20 分钟</p>
+<p>10 月 21 日已预告、列明 11 月 20 日生效的 Usage Policies，现在原页展示了该生效日期。直接让第三方访问 OpenAI 模型的中介平台或服务须事先获得审核批准；原文同时明确，应用仅因为集成 OpenAI 模型实现功能，并不会单凭这一点被纳入该要求。<a href="https://openai.com/policies/usage-policies/">现行原文：Providing access to our models</a>。</p>
+<p>同版还写明，面向替代 OpenAI 模型／服务的训练用途，限制范围覆盖训练材料准备、筛选、奖励和反馈，并保留适用 Agreement 的明确例外；不宜把它简化为所有研究或 benchmarking 都被禁止。对网关、模型评测和数据管线，当前价值是核对自己提供的产品角色与数据用途，不能从规则生效推断 SafetyIDs 接口或所有伙伴的实现已同步交付。<a href="https://openai.com/index/broad-access-through-consistent-standards/">原始公告与实施语境</a>。</p>
+</article>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems"><h2>系统与编译器进展</h2>
+<article aria-labelledby="sandbox"><h3 id="sandbox">Codex 沙箱：把权限声明落实为宿主 OS 的文件与网络边界</h3><p class="meta">质量 A｜重要性中｜个人价值极高｜深入学习，半天～2 天</p>
+<p>OpenAI 于 11 月 18 日公开设计说明，本期补充。它为宿主上的命令施加限制，以保留原生 SDK、编译器及开发环境。默认 workspace 允许工作区写入但保护 .git／.codex，广泛读取与禁网也有明确取舍：本地敏感文件可能可读，允许写入的依赖还可能在编辑器里被执行。沙箱限制命令访问，不能独自证明整个开发流程安全。<a href="https://openai.com/index/inside-the-codex-sandbox/">设计说明与配置示例</a>。</p>
+<p>公开实现可以沿三层阅读：权限策略如何投影成资源规则，launcher 如何先建立隔离再执行用户命令，网络代理如何执行域名规则。这里以当前固定源码 <code>ac784eb</code> 为学习基线，属于静态核查，并不意味着所有桌面端、托管环境都运行这个 revision。<a href="https://github.com/openai/codex/tree/ac784eb10e6d02486b00d383b64822b69473c0e8/codex-rs/linux-sandbox">Linux 实现与测试</a>。</p>
+<p>Linux 的 <code>bwrap.rs</code> 展示了文件视图的构造顺序：可读根、只读挂载、写入 carveout 和不可读路径遮蔽不能随意交换。受限读取并不总是简单地只读挂载整个根目录，代码也支持从空 tmpfs 逐层建立可见范围。子进程的 PID／IPC／network namespace 与 capability 删除，是另一组独立约束。读到这些机制后，应能解释“某个路径只读”与“其他路径不可见”的差别。</p>
+<p><code>seccomp.rs</code> 负责系统调用约束和 <code>no_new_privs</code>，文件系统约束主要由 bubblewrap 实施；不能继续按旧 Landlock 路线概括当前主路径。网络禁用与仅代理访问也不是同一套允许项。源码会根据网络配置选择过滤模式，且 no_new_privs 的施加时机要兼顾某些系统 bwrap 的 setuid 启动方式。<a href="https://github.com/openai/codex/blob/ac784eb10e6d02486b00d383b64822b69473c0e8/codex-rs/linux-sandbox/src/seccomp.rs">系统调用限制</a>。</p>
+<p>仅设置 HTTP_PROXY 不构成隔离：程序完全可能忽略环境变量。因此要先阻止直接访问宿主网络，再建立受控中继。<code>proxy_routing.rs</code> 中的 host bridge 与 listener 交接，使 sandbox 内部网络能连接代理而不直接获得宿主网络视图。可迁移的思想是将“建立连通路径”与“批准目标请求”分成两层；前者成功不代表后者已授权。<a href="https://github.com/openai/codex/blob/ac784eb10e6d02486b00d383b64822b69473c0e8/codex-rs/linux-sandbox/src/proxy_routing.rs">代理路由实现</a>。</p>
+<p>macOS 则由 Seatbelt 策略编译文件读写、保护元数据和网络限制，不能照搬 Linux mount namespace 的心理模型。<code>seatbelt.rs</code> 还保护复用的权限根，避免把根目录替换后改变下一次策略的含义。跨平台共同 API 的价值，在于表达相近授权意图，不在于每个内核机制完全等价。<a href="https://github.com/openai/codex/blob/ac784eb10e6d02486b00d383b64822b69473c0e8/codex-rs/sandboxing/src/seatbelt.rs">macOS 策略生成</a>。</p>
+<p>现在最值得学的是本机 agent 的权限边界与实际命令行为之间的对应关系。建议先对照 launcher 与 bwrap，再看网络路由及对应负例；之后在一次性临时目录设计“允许目录可写、保护目录不可写、网络只经代理”的小矩阵。学完应能定位限制失败属于策略生成、内核隔离还是代理判定。本期未独立执行这些测试或完成安全审计；公开实现与测试足以支持架构学习，不足以宣称不存在绕过。</p>
+</article>
+<article aria-labelledby="daq"><h3 id="daq">DAQIRI 2026.11：NIC 重排与直接轮询，减少采集路径中的搬运和交接</h3><p class="meta">质量 B｜重要性中｜M1｜个人价值高｜立即学习，1～3 小时</p>
+<p>北京时间 11 月 20 日 01:00 的 NVIDIA 技术文介绍 GPU-native 数据采集；所讲的正式 <code>v2026.11.00</code> 已于 UTC 11 月 10 日发布。本次是新工程说明，不能说软件今天才开源。原始 Ethernet 默认 backend 改为 ibverbs；ConnectX-7 及以上可选硬件包重排，按兼容序列字段将 payload 放到有序 CPU／GPU buffer。重排仍默认软件路径，direct polling 也为可选、默认 indirect，不能把新增优化当作所有应用自动启用。<a href="https://developer.nvidia.com/blog/enabling-real-time-ai-for-scientific-instruments-with-gpu-native-data-acquisition/">技术说明</a> · <a href="https://github.com/NVIDIA/daqiri/releases/tag/v2026.11.00">正式版本与默认行为</a>。</p>
+<p>公开 IGX Thor 基准是单机双端口实线回环、200GbE、MTU 9000、隔离 CPU 核等指定配置。三轮测量中，64 字节 GPU direct 的平均每轮 p99 为 3.12 微秒，indirect 为 4.95；8000 字节接收约 198.4Gbps。它们分别说明尾延迟与接收吞吐，不能拼成整项 AI 分析的统一加速；电子显微镜案例超过 500Gbps 也不是这套 200GbE 基准。<a href="https://nvidia.github.io/daqiri/benchmarks/performance-igx-thor/">配置、丢包检查与原始测量口径</a>。</p>
+<p>读 runtime／并发系统时，可用它理解工作线程交接、批处理、NIC placement 和 GPU 内存可见性的代价；进一步看缺包 timeout 的 drop 策略。作者测量与运行路径可查，跨硬件独立复现仍不足，先学习数据路径与测量边界即可。</p>
+</article>
+</section>
+<section id="github"><h2>GitHub 高价值项目洞察</h2>
+<article aria-labelledby="parser"><h3 id="parser">Dynamo frontend-crates：先定义流式解析契约，再让 agent 写 parser</h3><p class="meta">质量 B｜重要性高｜M1｜个人价值极高｜立即学习，1～3 小时</p>
+<p>NVIDIA 于北京时间 11 月 20 日 00:30 发布教程，重点是用已有 Rust parser、跨模型 Conformance Corpus 与人工审阅的 GOLDEN 期望构建新模型支持。项目本身已有真实解析器、fixture、报告和 CPU 测试路径；文章发布不是仓库首次开源。<a href="https://developer.nvidia.com/blog/build-tool-calling-parsers-in-rust-with-ai-agents/">工程教程</a> · <a href="https://github.com/ai-dynamo/frontend-crates">官方仓库</a>。</p>
+<p>关键增量是把一致性定义为有序 reasoning／text／tool-call 事件，并覆盖 marker 跨 chunk、截断、多个调用及异常恢复。固定源码 <code>66cb0ae</code> 的 trait 区分 <code>finish()</code> 和 <code>finish_at_eos()</code>：transport EOF、取消或 token 截断不能冒充后端确认的语法终止，否则可能把未完成内容补成可执行调用。<code>reset()</code> 会开启新流并重置索引，不能把旧流余量作为同一 turn 的延续随意喂回。<a href="https://github.com/ai-dynamo/frontend-crates/blob/66cb0aeba5890838ebebaac1d2f59af9b52013b2/parsers/v2/src/unified/mod.rs">事件与生命周期契约</a>。</p>
+<p>集成时还有两个容易漏的边界：增量输出只是 provisional，不授予工具执行权限；服务层仍需核工具名、schema、授权与调用策略。<code>assembled()</code> 的 typed JSON 投影也可能改变数字和键顺序的词法表示，需要精确保真时应保留原参数片段。当前默认策略下，普通引号／反引号并不自动把完整工具 marker 变成安全的普通文本。<a href="https://github.com/ai-dynamo/frontend-crates/blob/66cb0aeba5890838ebebaac1d2f59af9b52013b2/parsers/v2/README.md">版本、quote policy 与流式集成约束</a>。</p>
+<p>建议从 Nemotron 的一组输入／GOLDEN 出发，把短样例在每个切分点重放，并检查截断与未知工具；先审核期望，再让实现匹配期望。教程示例固定 <code>0.10.3</code>，当前 README 示例仍有 <code>0.8.4</code>，更说明应固定实际依赖并核对应文档。库有某模型 family，不等于 Dynamo serving adapter 已完整验证。原有代码和线性扫描测试可检查，本期未独立运行、没有完整吞吐／内存与实机模型资格矩阵，保留 B 级；不把绿色报告当作 GOLDEN 本身正确。</p>
+</article>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research"><h2>科研进展</h2>
+<article aria-labelledby="jagged"><h3 id="jagged">OpenAI 研究工作流观察：部署代码仍是 agent 的薄弱环节</h3><p class="meta">质量 B｜重要性高｜个人价值高｜了解即可，5～20 分钟</p>
+<p>11 月 18 日的内部使用研究值得补读：按其估计口径，2～4 小时任务的无需人工干预成功率由 3 月 23% 到 10 月 46%，4～8 小时任务由 13% 到 35%；但细分任务中监控训练约 79%，编写 inference／serving 代码只有 25%。这些是不同工作类别的内部观察，选择交给 agent 的任务也会随时间变化，不能当作统一能力增长或随机对照的提效幅度。<a href="https://openai.com/index/research-acceleration-jagged-frontier/">原始研究、方法与访谈</a>。</p>
+<p>“每天 5.7 个 agent workdays”采用八小时单位，并行运行时间不等于替代同样人数。研究人员愿意交换团队资源的回答也是自报假设，并非真实削减资源的实验。对当前系统学习，更可迁移的做法是按任务类型记成功／介入／失败成本：用 agent 辅助监控和分析时，保留 serving 修改的严格构建、正确性和负载验收。它提供了任务划分的证据，尚不足以证明研究可脱离人类判断自主推进。</p>
+</article>
+</section>
+<section id="focus"><h2>本期最值得关注</h2>
+<ol><li><strong>Codex 沙箱｜深入学习，半天～2 天。</strong>从权限声明追到 Linux 的挂载／系统调用／代理路由，形成可用于本机 agent 的隔离判断框架。</li><li><strong>Gemini 4 Neon｜深入学习，半天～2 天。</strong>优先对齐推理档位和 harness，再用真实编码任务比较正确完成率、人工介入与总成本。</li></ol></section>
+</main>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>04 · 控制流、函数调用与栈</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>04 · 控制流、函数调用与栈</h1><p class="lead">先读正文和完整推导，再独立作答。标明平台与假设的地方决定了结论的适用范围。</p><div class="pager"><a href="03-memory.html">← 第 3 章</a><a href="README.html">总目录</a><a href="05-cpu.html">第 5 章 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#foundation">先建立基本概念</a></li><li><a href="#worked">逐步推导与硬件原理</a></li><li><a href="#practice">自测与推导练习</a></li></ul></nav><main id="content"><section id="foundation"><h2>先建立基本概念</h2>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h3>条件是怎样影响执行的</h3>
+<p>条件码 NZCV 分别记录负、零、进位和有符号溢出等状态。CMP 可理解为执行减法比较但丢弃算术结果；它是 SUBS 的别名。某些分支使用条件码，CBZ/CBNZ 则直接测试寄存器是否为零。普通 ADD 不更新条件码，ADDS 才更新。<a href="README.html#ref-a64">[1]</a></p>
+<pre><code>// 无符号：return a &lt; b ? a : b;
+cmp  x0, x1
+csel x0, x0, x1, lo
+ret</code></pre>
+<p>LO 表示无符号“小于”条件。若比较有符号整数，应使用对应的有符号条件。条件选择能避免一次控制流分支，但并不自动更快：它会引入数据依赖；分支若容易预测也可能很好。若两个分支包含不能随意执行的操作，例如可能无效的指针读取，就不能简单地把两侧都算出来再选择。</p>
+<h3>调用为什么需要保存值</h3>
+<p>BL 跳转到被调用函数，并将返回地址写入 x30（常称 LR）；RET 通常使用 x30 中的地址返回。函数若进一步执行 BL，就会覆盖自己的返回地址，因此通常需要先妥善保存它；尾调用等情况可以采用不同路径。</p>
+<p>在常见 AAPCS64 普通整数调用中，前几个整数或指针参数使用 x0—x7，单个普通整数结果通常在 x0；x19—x29 属于被调用者保存寄存器。复合类型、浮点参数和其他调用形式有额外规则，本阶段不展开。具体平台还可能补充约定，不能把某一种系统的全部规则当作 ISA。<a href="README.html#ref-abi">[3]</a></p>
+<dl><dt>caller-saved</dt><dd>调用者不能指望这些寄存器跨调用保留原值。如果一个值调用后还需要，就要换位置或保存它。</dd><dt>callee-saved</dt><dd>被调用者如果使用这些寄存器，就要负责在返回前恢复调用者原来的值。不是每个函数都必须无条件保存全部寄存器。</dd></dl>
+<h3>栈帧不是局部变量清单</h3>
+<p>栈通常容纳需要内存位置的局部对象、保存的寄存器和溢出值。一个局部变量可能完全在寄存器中，也可能被优化掉。SP 管理栈顶；AAPCS64 对栈有约束，包括公共接口处 16 字节对齐。帧指针是否使用以及帧记录要求还受平台和编译选项影响。</p>
+<p class="note"><strong>编译器联系：</strong>调用降低决定参数与返回值的位置；寄存器分配考虑调用造成的寄存器破坏；序言和尾声负责必要的栈空间及保存恢复。函数边界因此也是机器资源的约束边界。</p>
+
+
+</section>
+<section id="worked"><h2>逐步推导与硬件原理</h2>
+
+<h3>从 if 到两条执行路径</h3>
+<p>先看无符号最小值函数。CMP 更新比较所需的条件码，B.LO 在无符号“小于”时跳转。标签 .Lkeep_a 表示代码位置，不是变量或一条指令。</p>
+<pre><code>// uint64_t min_u(uint64_t a, uint64_t b)
+min_u:
+    cmp  x0, x1
+    b.lo .Lkeep_a
+    mov  x0, x1
+.Lkeep_a:
+    ret</code></pre>
+<p>当 a=3、b=8 时分支成立，跳过 MOV，x0 保持 3；当 a=9、b=4 时分支不成立，执行 MOV 将 x0 改成 4。上文的 CSEL 版本让两条控制路径变成一次数据选择。它没有分支预测失败问题，但选择结果仍然依赖比较结果。若两边的候选值需要复杂计算，收益还要把候选值的产生计入。</p>
+<p>有符号比较与无符号比较不能混用。例如同一个 64 位全 1 比特串，按有符号解释是 -1，按无符号解释则是最大值。分别与 1 比较，“更小”会得到相反答案。CMP 本身可相同，后续条件的解释不同。</p>
+<h3>完整走一遍跨函数调用</h3>
+<pre><code>// 参数和结果均为 uint64_t
+// uint64_t f(uint64_t a, uint64_t b) {
+//     return g(a) + b;
+// }
+// 简化的 AAPCS64 示例，不含平台安全插桩
+f:
+    stp x29, x30, [sp, #-32]!
+    mov x29, sp
+    str x19, [sp, #16]
+    mov x19, x1
+    bl  g
+    add x0, x0, x19
+    ldr x19, [sp, #16]
+    ldp x29, x30, [sp], #32
+    ret</code></pre>
+<p>这里的重点不是记住固定模板，而是理解每条保存为何出现。BL 会覆盖 x30；g 也可以破坏 x1，所以 b 不能直接留在 x1 等待调用后使用。把 b 放进 x19，利用的是被调用者保存规则：g 必须保留 f 放进去的 x19。但 f 自己也有调用者，所以 f 在改写 x19 前，又必须保存其原值。</p>
+<ol><li><code>[sp, #-32]!</code> 是前索引写回：先把 SP 减 32，在新 SP 处保存 x29 与 x30。STP 按两个 8 字节槽写入，分配的 32 字节还留有其他空间。</li><li>x29 指向当前栈帧；原 x19 存在 SP+16。分配量取 32 而非 24，以维持这里需要的 16 字节对齐。</li><li>g 收到 x0 中的 a，返回时 x0 中是 g(a)。x19 中的 b 必须仍在。</li><li>ADD 算出最终结果。先恢复 x19，再恢复 x29/x30，并把 SP 加回 32。</li><li>RET 使用恢复后的 x30，回到 f 的调用者；若没保存原返回地址，就可能返回到 f 内部错误的位置。</li></ol>
+<p>后索引 <code>[sp], #32</code> 表示先使用当前 SP 加载，再调整 SP。例子省略目标文件、展开信息、栈保护和指针认证等平台细节，不是可以直接替代所有系统函数序言的通用模板。</p>
+<h3>用具体数值检查“谁负责恢复谁”</h3>
+<p>设入口 a=5、b=7，调用者的 x19=99，SP=0x8000。分配后 SP=0x7fe0；0x7ff0 存下 99；x19 改成 7。假设 g(5)=10，返回后 ADD 得到 17。恢复后，f 的调用者得到 x0=17，同时 x19 仍是 99，SP 仍是 0x8000。返回值改变与调用者保存状态的恢复，是两件同时需要满足的事情。</p>
+<h3>活跃区间让调用约定变成分配约束</h3>
+<p>一个值从定义到最后一次需要它的使用之间，称为活跃范围的基本直觉。在例子里，b 在调用 g 的前后都需要，因此“跨调用活跃”。编译器可以选择被调用者保存寄存器，也可以保存到栈，某些情况下还可重算。使用被调用者保存寄存器会增加序言尾声的成本；若循环里调用很多次，这个一次保存的代价又可能更划算。</p>
+<p class="note"><strong>平台边界：</strong>链接寄存器和分支指令是 ISA；参数传递、保存责任和栈约束是 ABI；分支预测与返回预测是微架构。跨平台编译时三层都要分别处理。</p>
+
+</section>
+<section id="practice"><h2>自测与推导练习</h2>
+<div class="exercise quiz" id="quiz-4">
+<h3>自测 4 · 为什么一个不调用其他函数的短函数，可能只有几条计算指令和 RET？</h3>
+<form hidden novalidate>
+<label class="quiz-label" for="quiz-4-input">写下你的解释</label><textarea id="quiz-4-input" name="explanation" rows="4" placeholder="先用自己的话解释，再对照参考答案。"></textarea><p class="quiz-hint">解释题供自行对照，不自动评分。输入仅留在当前页面，刷新或关闭后不保证保留。</p>
+<div class="quiz-actions"><button type="submit" aria-controls="quiz-4-answer" aria-expanded="false">查看参考答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="quiz-4-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>它可能只使用参数寄存器和临时寄存器，没有必须占用栈内存的对象，也无须保存被调用者保存寄存器。没有嵌套调用时，x30 中的返回地址也可能直接使用。因此源代码有局部变量，不代表一定要建立栈帧。</p></details>
+</div><div class="exercise quiz" id="worked-4"><h3>纸笔练习 · 先推导，再对照</h3><p>使用正文 f 调用 g 的示例：入口 SP=0x8000，x19=99，a=5，b=7，g(5)=10。写出分配后的 SP、保存原 x19 的地址，以及返回时 x0、x19、SP。解释为何只保存 x30 仍不够。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="worked-4-input">你的推导</label><textarea id="worked-4-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-4-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-4-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>分配后 SP=0x7fe0，保存原 x19 的地址为 0x7ff0；返回时 x0=17、x19=99、SP=0x8000。只保存 x30 能保住返回地址，却没有保证 b 跨调用保留：x1 可能被 g 破坏；若用 x19 保存 b，还必须恢复调用者原来的 x19。检查：对每次写入列出谁的旧状态必须恢复。例子不包含真实平台的安全插桩。</p></details></div>
+</section>
+<div class="pager"><a href="03-memory.html">← 第 3 章</a><a href="README.html">总目录</a><a href="05-cpu.html">第 5 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-11-12</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header>
+  <p><a href="../../index.html">学习首页</a> · <a href="index.html">分类目录</a></p>
+  <h1>AI 前沿日报｜2026-11-12</h1>
+</header>
+<nav aria-label="本页目录"><ul>
+  <li><a href="#overview">今日总览</a></li>
+  <li><a href="#industry">业界进展</a></li>
+  <li><a href="#systems">系统与编译器进展</a></li>
+  <li><a href="#github">GitHub 高价值项目洞察</a></li>
+  <li><a href="#research">科研进展</a></li>
+  <li><a href="#focus">本期最值得关注</a></li>
+</ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<ul>
+<li>vLLM 细化编码器、预填充和解码的独立部署。元数据交接、缓存身份和传输失败处理，比单看分离后的吞吐更值得学习。</li>
+<li>ExecuTorch 发布 WebGPU 技术说明，沿用 PyTorch 导出和运行时路径。公开速度对比采用不同的激活精度，需连同正确性与内存占用一起判断。</li>
+<li>AlphaProof Code 公开 Signal 验证产物。其规格冻结、依赖定义比较和独立内核重放，为理解 Agent 生成代码的验收提供了具体案例。</li>
+</ul>
+</section>
+<section id="industry">
+<h2>业界进展</h2>
+<h3 id="alphagenome2">AlphaGenome 2 将细胞状态作为 DNA 模型的条件输入</h3>
+<p><strong>质量 B｜重要性高｜证据 M1｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> Google DeepMind 11 月 11 日发布 AlphaGenome 2，向非商业研究开放 API，商业研究处于私有预览。模型仍读取约 100 万碱基的 DNA 序列，但从同时预测固定实验集合，改为在各层接收指定组织、细胞类型或状态的条件。细胞编码器还可将新实验的基因表达压缩成条件表示，用于未见细胞状态的预测。<a href="https://deepmind.google/blog/alphagenome-2-deciphering-how-cells-read-dna-to-better-understand-disease/">官方发布与访问范围</a></p>
+<p>作者使用超过 1.07 亿个细胞的测量数据，并同时训练人和小鼠的单细胞及 bulk 数据。论文在 90% precision 下报告因果单细胞 eQTL 的 recall 约翻倍，基线包括在单细胞数据上微调的第一代模型。这个条件很重要，单看“发现两倍变异”会丢失误报约束。当前证据来自作者实验，疾病案例用于提出和排序机制假说。系统学习可关注条件表示如何支持新状态和跨模态补全，再核对新数据集与训练数据的划分。<a href="https://storage.googleapis.com/deepmind-media/DeepMind.com/Blog/alphagenome-2-deciphering-how-cells-read-dna-to-better-understand-disease/alphagenome-2.pdf">技术论文与基线</a></p>
+<h3 id="robotics25">Gemini Robotics 2.5 扩展操作任务，并披露工厂试点</h3>
+<p><strong>质量 B｜重要性高｜证据 M1｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> Google 11 月 10 日宣布向机器人伙伴推出 Robotics 2.5。作者在超过 200 类操作任务上评估工具使用、柔性物体和精细操作，报告相对既有基线的成功率提升 30%～100%、执行时间缩短 20%～30%。公开文章没有给出足以重建全部比较的逐任务配置与运行记录，暂按早期作者证据判断。<a href="https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence/">官方任务说明与评测</a></p>
+<p>Apptronik Apollo 2 在奔驰两处生产现场的配料试点取得 96% 成功率，流程由 embodied reasoning 模型跟踪，动作模型控制手臂与手。该数字对应特定配料任务，理解实用性还需要失败后的人工接管、节拍、连续运行和重试成本。文章另将动作避障与高层指令安全评测分别报告。阅读时可沿这两个控制层分析失败归属，以及仿真新增数据怎样进入真实机器人后训练。<a href="https://deepmind.google/blog/gemini-robotics-2-5-accelerates-real-world-physical-intelligence/">工厂试点、分层控制与限制</a></p>
+<h3 id="interactive-connectors">Claude 将完整工具界面与 MCP App 操作接入同一工作区</h3>
+<p><strong>质量 B｜重要性中｜Personal Utility 中｜建议了解即可（5～20 分钟）。</strong> 11 月 10 日更新支持在聊天旁打开完整工具界面，让用户和 Claude 对同一页面、表格或文件操作。功能随新版 Claude 在 Web 和桌面端分批开放，具体工具需要相应连接器支持。开发者侧增加 MCP Apps 的 app tools 和嵌入站点支持，目前为公开预览。接入时应核对工具授权、用户确认与实际写操作如何对应，公开说明尚不足以评价跨工具操作的可靠性。<a href="https://claude.com/resources/articles/interactive-connectors-full-tool">官方交付范围与开发入口</a></p>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<h3 id="epd">vLLM 的 EPD 将媒体结构与 embedding 传输分别交接</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> 11 月 11 日技术复盘细化 Encoder／Prefill／Decode 分离。早期路径即使已收到远端 embedding，P 侧仍可能重新下载、解码和切分媒体，以重建占位 token。新路径让 E 返回图像网格、音频长度或视频时间戳，P 据此恢复输入布局，embedding 则继续经 EC connector 传输。模型所需的结构信息、媒体身份及张量形状必须一致。<a href="https://vllm.ai/blog/2026-11-11-encoder-disaggregation-epd">架构与媒体契约</a></p>
+<p>编码器专用 runner 跳过 token sampling，并等待 GPU 编码完成后再复用缓冲区。跨机器传输按模态测量输出宽度，NIXL 协议升级要求生产端和消费端配套更新。请求只有元数据而缺少原始媒体时，远端传输失败须让该请求返回不可用，才能避免执行缺少恢复输入的本地回退。<a href="https://vllm.ai/blog/2026-11-11-encoder-disaggregation-epd">缓冲区、版本与故障处理</a> · <a href="https://github.com/vllm-project/vllm/pull/55290">请求故障隔离改动</a></p>
+<p>Mooncake Store 在编码器本地未命中后复用其他编码器的结果，并校验输入身份、模型身份和输出契约。初始范围限于图像、Model Runner V2、编码器 TP=1，且不支持动态 LoRA。发布是异步、尽力而为的，因此并发冷请求仍可能重复计算。它保留原 P2P 投递路径，Store 命中减少的是上游编码工作。<a href="https://github.com/vllm-project/vllm/pull/56242">缓存实现与失败回退</a> · <a href="https://docs.vllm.ai/en/latest/features/cross_encoder_cache/">配置和支持边界</a></p>
+<p>DeepSeek-V4.1-Flash 案例使用 GB200、512 道多页 DocVQA 问题，平均约 4,905 输入和 5.2 输出 token。基线为 8 GPU 的 PD，EPD 再加 4 GPU 编码器。计入全部 12 GPU 后，并发 64～128 的输入加输出吞吐／GPU 提升 6.6%～9.5%，p90 TTFT 降低 44%～47%；并发 16 时每 GPU 吞吐反而更低，32 时大致持平。音频元数据实验也保留了准确率从 75.90% 到 75.65% 的待查变化。扩容决策需要同时看负载、质量和总资源。<a href="https://vllm.ai/blog/2026-11-11-encoder-disaggregation-epd">完整负载与反例</a></p>
+<p>核心能力在 v0.32.0，DeepSeek 元数据支持单独经 PR 62802 合入，Router／SMG 使用各自主线。先读两 GPU 的 E+PD 集成脚本，理解基线输出保存和分离部署输出比较，再考虑增加 D 层。该脚本的通过范围取决于模型和测试提示，复用时还需添加传输超时、重启和缓存身份变化的验收。<a href="https://github.com/vllm-project/vllm/pull/62802">DeepSeek 适配与作者测试</a> · <a href="https://github.com/vllm-project/vllm/blob/main/tests/v1/ec_connector/integration/run_epd_mooncake_ec_full_pipeline.sh">端到端比较脚本</a></p>
+<h3 id="webgpu">ExecuTorch WebGPU 沿用导出与序列化路径，补齐浏览器执行后端</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> PyTorch 11 月 10 日发布技术说明。模型经 <code>torch.export</code> 和 <code>WebGPUPartitioner</code> 导出为 <code>.pte</code>，C++ 执行层通过 Emscripten 与 emdawnwebgpu 接入浏览器的 WebGPU。WGSL kernel、缓冲区和 dispatch 构成设备执行路径。动态张量按最大形状分配，运行时再按实际维度调整工作组和选择 kernel，因此最大上下文会影响预留内存。<a href="https://pytorch.org/blog/executorch-webgpu-pytorch-models-on-the-gpu-in-the-browser/">官方架构与模型范围</a></p>
+<p>公开分区器委托现有 Vulkan 分区与序列化逻辑，并通过能力覆盖表收窄 WebGPU 支持范围。例如 <code>arange</code> 的长度要求静态，layer norm 仅支持最后一维归一化，较前面的归一化维必须为 1；不支持的融合模式被跳过。阅读这些检查可理解如何复用编译主路径，同时保留后端差异。算子注册数之外，还应核对张量类型、动态形状和模型整体的可运行范围。<a href="https://github.com/pytorch/executorch/blob/main/backends/webgpu/partitioner/partitioner.py">分区器与实际能力检查</a></p>
+<p>官方在 M1 Pro 的 Chrome 上比较 WebGPU 与 Wasm／XNNPACK 多线程 CPU 路径，采用相同 token ID、三次预热后五次运行中位数，覆盖 128～8K 上下文。prefill 加速 4～7 倍，decode 加速 2～10 倍。两边都用四位权重，但 GPU 使用 FP32 激活，CPU 使用动态八位激活。README 另列 M4 Pro、GPU timestamp、三次测量的数据，与本次文章的硬件及计时口径分别使用。<a href="https://pytorch.org/blog/executorch-webgpu-pytorch-models-on-the-gpu-in-the-browser/">本次测量协议</a> · <a href="https://github.com/pytorch/executorch/blob/main/backends/webgpu/README.md">后端说明与另一组测量</a></p>
+<p>可先跟随 AddOne 导出和原生校验脚本，读 eager golden 与 GPU 输出的比较，再看小语言模型的预填充、KV cache 和解码 dispatch。浏览器试用还要测首次下载与 pipeline 编译、最大形状内存、输出质量和长时间运行。后端仍在早期开发阶段，已演示的模型范围之外需要逐项验证。<a href="https://github.com/pytorch/executorch/tree/main/backends/webgpu/test">测试与构建入口</a></p>
+<h3 id="control-room">Control Room 在推理引擎集中执行任务停止授权</h3>
+<p><strong>质量 B｜重要性高｜Personal Utility 高｜建议了解即可（5～20 分钟）。</strong> OpenAI 11 月 9 日公开 Control Room。工作负载注册 <code>job_id</code>，推理引擎在请求执行前检查授权，停止标记作用于该任务跨引擎的后续输出。授权缓存使接到停止指令到阻止继续推进的上限为 35 秒，这是内部系统报告。<a href="https://openai.com/index/control-room/">机制、部署与时延</a></p>
+<p>服务失联时引擎拒绝请求，fail-closed 已覆盖前沿模型研究工作负载，其他研究任务仍在分批接入。学习价值是将强制检查放在少量集中维护的推理路径，并持续发现遗漏接入的引擎。任务进程可能继续存活，已发生的工具副作用仍需工作负载另行处理。公开材料没有提供完整实现和独立故障测量。<a href="https://openai.com/index/control-room/">故障策略与覆盖边界</a></p>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<h3 id="openshell">OpenShell 0.1.8 收紧协议升级和文件策略的执行边界</h3>
+<p><strong>质量 B｜重要性中｜证据 M1｜Personal Utility 高｜建议了解即可（5～20 分钟）。</strong> 正式版于北京时间 11 月 11 日发布。REST endpoint 对 HTTP upgrade 在 enforce 和 audit 模式下统一返回 403，WebSocket 需要显式端点及握手、消息规则。文件策略逐段打开路径，并将同一描述符交给 Landlock；路径经过可写工作区内符号链接时，best-effort 模式也拒绝启动。相关 PR 提供回归及 Docker 测试，升级前应核对现有协议规则和路径声明。当前为作者测试证据，尚缺独立安全审计。<a href="https://github.com/NVIDIA/OpenShell/releases/tag/v0.1.8">发行与迁移说明</a> · <a href="https://github.com/NVIDIA/OpenShell/pull/5336">协议边界</a> · <a href="https://github.com/NVIDIA/OpenShell/pull/5278">路径与描述符处理</a></p>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<h3 id="alphaproof-code">AlphaProof Code 把批准的规格连到 Signal 的固定机器码</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议深入学习（半天～2 天）。</strong> Google DeepMind 11 月 10 日公开论文和验证产物。它对 libsignal v0.105.4 与 SPQR v1.6.0 的 CLI 包装所编译出的 AArch64 程序，构建符号和计算安全证明。研究团队先批准 Lean 规格，再由 Agent 生成证明。当前可检查规格、机器码语义及证明之间的关系，适合作为新论文默认观察期的例外重点阅读。<a href="https://google-deepmind.github.io/code-verification/">论文与逐项代码导航</a> · <a href="https://github.com/google-deepmind/code-verification">官方产物</a></p>
+<p>核心验收要求覆盖定理的传递依赖。单看定理名字或外层陈述，可能漏掉底层定义被改弱。项目用 comparator 将证明目标及所有依赖定义与批准规格比较，再导出到新的 Lean 内核重放，只接受标准公理。公开脚本同时检查进程退出状态与内核接受结果；Agent 的完成声明还须经过这条独立验收路径。<a href="https://github.com/google-deepmind/code-verification/blob/main/comparator/run.sh">检查脚本</a> · <a href="https://github.com/google-deepmind/code-verification/blob/main/Computational/Theorems/Main.lean">固定二进制的主定理</a></p>
+<p>覆盖范围需要沿规格阅读。验证对象是固定环境中的 init、send、recv；密钥生成、密码原语合约、单线程 AArch64 语义及若干外部函数仍构成信任边界。符号模型与计算模型给出不同保证，计算模型的长会话安全界还可能失去实际约束力。作者重新引入两项历史错误并证明相应安全性质不成立，为检查规格强度提供了负例。<a href="https://google-deepmind.github.io/code-verification/">论文第 4、5、6 节与信任边界</a></p>
+<p>建议从 <code>docs/PAPER_MAP.md</code> 定位一个主定理，沿 statement、proof 和 hook contract 追到固定 ELF，读完再判断所证性质与真实应用需求是否一致。仓库固定 Lean 4.34.0、Rust 1.98.1 和链接工具版本，完整构建预计数小时、约 15～34 GiB 峰值内存，comparator 路径要求 Linux。公开资产支持外部复查，本期未运行完整证明构建，也尚无独立全链复验结论。<a href="https://github.com/google-deepmind/code-verification/blob/main/docs/PAPER_MAP.md">论文到代码映射</a> · <a href="https://github.com/google-deepmind/code-verification#building-and-verifying">构建、重放与环境要求</a></p>
+</section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol>
+<li><strong>vLLM EPD 的交接契约。</strong> 跟踪元数据、embedding 和缓存身份，再读缺少原媒体时的失败处理，约 1～3 小时。</li>
+<li><strong>AlphaProof Code 的规格验收。</strong> 从一个定理追到传递定义、hook 与固定二进制，理解机器检查所覆盖的保证，约半天～2 天。</li>
+</ol>
+</section>
+</main>
+<footer><a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

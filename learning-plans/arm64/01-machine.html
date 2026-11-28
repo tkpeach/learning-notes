@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>01 · 机器如何执行程序</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>01 · 机器如何执行程序</h1><p class="lead">先读正文和完整推导，再独立作答。标明平台与假设的地方决定了结论的适用范围。</p><div class="pager"><a href="README.html">← 学习说明</a><a href="README.html">总目录</a><a href="02-compute.html">第 2 章 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#foundation">先建立基本概念</a></li><li><a href="#worked">逐步推导与硬件原理</a></li><li><a href="#practice">自测与推导练习</a></li></ul></nav><main id="content"><section id="foundation"><h2>先建立基本概念</h2>
+
+<p class="meta">建议 1.5—2 小时 · 先理解因果，再记指令</p>
+
+<h3>先把四个层次分开</h3>
+<dl><dt>通用原理</dt><dd>程序要保存状态、计算结果和选择执行路径；数据依赖、局部性和资源有限是跨平台问题。</dd>
+<dt>ISA：指令集架构</dt><dd>定义指令语义和软件可见的机器状态，是软硬件之间的契约。AArch64 是执行状态，A64 是其中使用的指令集；arm64 是工具和平台中常见的名称。本阶段聚焦用户态 A64。</dd>
+<dt>微架构：具体 CPU 实现</dt><dd>流水线多深、执行单元多少、缓存多大、是否乱序执行，属于具体处理器的实现。相同 ISA 可以有不同实现。</dd>
+<dt>ABI：软件之间的约定</dt><dd>规定参数和返回值放哪里、谁保存寄存器等。它和 ISA 有联系，但不是同一层规则。</dd></dl>
+<h3>一条指令改变什么</h3>
+<p>把寄存器理解为 CPU 中软件能够命名的一小组存储位置，把内存理解为按地址访问的字节空间。PC 表示当前执行位置；算术指令产生新值，访存指令在寄存器和内存之间传递数据，分支改变后续执行位置。</p>
+<pre><code>// 示意：不是完整函数
+ldr x0, [x1]
+add x0, x0, #1
+str x0, [x1]</code></pre>
+<p>假设 x1 保存有效地址 0x1000，该处存着 64 位整数 7：第一条读取 8 字节到 x0，第二条使 x0 变成 8，第三条把 8 写回。方括号表示访问该地址处的内存；<code>#1</code> 表示立即数 1。例子假设普通可访问内存、无并发修改。</p>
+<h3>硬件内部不必逐条串行完成</h3>
+<p>概念上可以沿“取指 → 译码 → 执行 → 访存 → 提交”理解处理器，但并非每条指令都访存，也并非所有 CPU 都采用相同的五级流水线。现代高性能 CPU 可以让多条指令同时处于不同阶段；乱序实现还会在依赖允许时提前执行后面的操作。架构可见结果仍须满足 ISA，包括异常和内存顺序规则。</p>
+<p class="note"><strong>编译器联系：</strong>指令选择主要回答“哪些指令能实现这个语义”；性能优化还要回答“它们在目标 CPU 上如何占用资源”。先正确，再评估代价。</p>
+
+
+</section>
+<section id="worked"><h2>逐步推导与硬件原理</h2>
+
+<h3>从一个完整函数开始，先理解“值在哪里”</h3>
+<p>设 uint64_t 表示无符号 64 位整数，下面的函数计算 3a+b；无符号结果按 2 的 64 次方取模。我们暂时只接受一个调用约定前提：进入函数时，a 在 x0，b 在 x1；返回值放在 x0，第 4 章解释原因。</p>
+<pre><code>uint64_t scale_add(uint64_t a, uint64_t b) {
+    return a * 3 + b;
+}
+
+// 一种可行写法；函数标签表示入口位置
+scale_add:
+    add x2, x0, x0, lsl #1
+    add x0, x2, x1
+    ret</code></pre>
+<p>第一条 ADD 的第三个操作数不是直接取 x0，而是取 x0 左移 1 位后的值，所以得到 a+2a。第一个操作数 x2 是目的寄存器，后面的 x0 与移位后的 x0 是来源。第二条将 3a 与 b 相加写回 x0。RET 将控制转回调用者；它不是“把 x0 发送出去”，返回值位置是调用双方遵守的约定。</p>
+<div class="worked"><p><strong>代入 a=5、b=7，逐步推导。</strong>入口：x0=5、x1=7；第一条后：x2=15，x0 和 x1 不变；第二条后：x0=22；返回后，调用者按约定从 x0 取得 22。x2 的中间值只是为了保存计算结果，不对应内存中的某个局部变量。</p></div>
+<p>这也解释了一个容易混淆的地方：变量名属于源程序；寄存器名属于机器程序。编译器可以让一个变量在不同时刻位于不同位置，也可以让同一寄存器在不同时间保存不同变量。后端的工作不是给每个源变量永久分配一个寄存器。</p>
+<h3>机器码、汇编和反汇编是什么关系</h3>
+<p>CPU 不读取文本形式的 ADD，而是读取指令编码。汇编是编码的可读写法；汇编器将文本及符号转换成目标文件，链接器再把不同函数和数据的地址关系拼接起来。反汇编则从编码恢复可读的指令形式。源代码的一行不对应固定数量的机器指令，汇编中的标签、注释和某些指令性说明也不是可执行指令。</p>
+<p>A64 基本指令每条占 4 字节，因此在没有分支的普通执行路径上，下一条通常位于当前地址加 4 的位置。这是指令长度，不是整数或指针的长度：64 位数据和 32 位指令编码可以同时存在。代码中写的标签是地址的名字，并不额外占一条机器指令。</p>
+<h3>为什么需要“提交”，而不能执行完就算数</h3>
+<p>想象后面的一条加法已经算完，但前面的一次读取还在等内存。如果读取最终发生异常，程序应在正确的指令位置报告异常，不能让后面的计算像已经正常完成一样暴露给程序。许多乱序实现因此区分“内部算出结果”和“按程序顺序确认架构结果”。后者常称提交或退休。具体机制由实现决定，不要求所有 AArch64 CPU 都有相同的内部结构。</p>
+<p>这个概念直接影响优化：即使两条指令最终算出的普通数值一样，若移动可能产生异常或具有副作用的操作，语义也可能改变。编译器证明等价时必须考虑该层 IR 所承诺的全部可观察行为。</p>
+<h3>把差异归到正确层次</h3>
+<ul><li><strong>通用：</strong>状态、依赖、控制流，以及代码表示与执行之间的区别。</li><li><strong>A64：</strong>这里使用的操作数形式、寄存器名字、固定 4 字节指令编码。</li><li><strong>微架构：</strong>一周期取几条指令、是否乱序、执行与提交如何组织。</li><li><strong>ABI：</strong>本例参数和结果为什么在 x0/x1。</li></ul>
+
+</section>
+<section id="practice"><h2>自测与推导练习</h2>
+<div class="exercise quiz" id="quiz-1">
+<h3>自测 1 · 如果某颗 CPU 有更大的缓存，是否意味着它使用了另一套指令集？</h3>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>意味着，缓存容量是指令集的一部分</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>不意味着，缓存容量通常属于微架构属性</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="quiz-1-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="quiz-1-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不意味着。缓存容量通常是微架构属性，ISA 可以保持相同。类似地，一次运行更快不能直接证明编译器选择了更好的指令；缓存状态、输入和具体 CPU 都可能影响结果。</p></details>
+</div><div class="exercise quiz" id="worked-1"><h3>纸笔练习 · 先推导，再对照</h3><p>设 scale_add 的入口 x0=6、x1=4。逐条写出两条 ADD 后的 x2、x0，并说明哪些寄存器代表源变量。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="worked-1-input">你的推导</label><textarea id="worked-1-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-1-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-1-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>第一条后 x2=6+(6<<1)=18，x0 仍为 6；第二条后 x0=18+4=22。x0 先承载 a 后承载结果，x2 承载中间值，寄存器和源变量并非永久一一对应。检查：直接计算 6×3+4=22。这个纸笔检查验证状态推导，不验证具体 CPU 的运行周期。</p></details></div>
+</section>
+<div class="pager"><a href="README.html">← 学习说明</a><a href="README.html">总目录</a><a href="02-compute.html">第 2 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

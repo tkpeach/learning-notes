@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>05 · 流水线、乱序与性能判断</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>05 · 流水线、乱序与性能判断</h1><p class="lead">先读正文和完整推导，再独立作答。标明平台与假设的地方决定了结论的适用范围。</p><div class="pager"><a href="04-control.html">← 第 4 章</a><a href="README.html">总目录</a><a href="06-ordering-simd.html">第 6 章 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#foundation">先建立基本概念</a></li><li><a href="#worked">逐步推导与硬件原理</a></li><li><a href="#practice">自测与推导练习</a></li></ul></nav><main id="content"><section id="foundation"><h2>先建立基本概念</h2>
+
+<p class="meta">建议 2—3 小时 · 先理解因果，再记指令</p>
+
+<h3>延迟和吞吐不是一回事</h3>
+<p>延迟关注一次运算的输入就绪后，其结果多久可被依赖者使用；吞吐关注独立运算能以多快的速度持续进入或完成执行。假设某个理想化运算延迟为 4 周期、每周期可启动 1 次，那么四个相互依赖的运算不能像四个独立运算那样重叠。这里的数字只用于推理，不是任何 CPU 的实测参数。</p>
+<pre><code>// 一条长依赖链
+s += a[0];
+s += a[1];
+s += a[2];
+s += a[3];
+
+// 多条相对独立的链，最后合并
+s0 += a[0]; s1 += a[1];
+s2 += a[2]; s3 += a[3];
+s = s0 + s1 + s2 + s3;</code></pre>
+<p>多个累加器能暴露并行性，但需要更多寄存器，还可能增加代码与最终合并成本。无符号整数求和可以按模运算讨论这样的重组；浮点加法一般不满足结合律，改变分组可能改变舍入结果，不能只看硬件收益。</p>
+<h3>乱序、重命名和推测如何配合</h3>
+<p>乱序 CPU 在操作数就绪且资源可用时，可以提前执行后面的独立指令。寄存器重命名把架构寄存器映射到内部物理寄存器，消除仅因复用名字产生的部分假依赖；它不能消除“下一步确实需要上一步结果”的真依赖。</p>
+<p>分支预测让 CPU 在条件结果明确前选择路径并推测执行。预测错时，错误路径的工作需要被取消并恢复正确执行；部分微架构状态可能已变化，但错误路径不能像正常提交那样留下架构结果。预测质量、恢复代价和执行资源都属于具体实现。</p>
+<h3>硬件会调度，编译器为什么还要调度</h3>
+<p>硬件的观察窗口和资源有限。编译器可以在更大的代码范围内变换、展开循环或改变计算形状，让独立工作更容易进入窗口；它也必须控制寄存器压力与代码体积。反过来，编译器不能提前知道所有缓存命中、分支结果和运行时地址，硬件仍需动态处理。</p>
+<p>ISA 限制“哪些序列合法”，微架构决定“哪些序列可能更合算”。同样一条复杂指令可能占用不同执行资源，或者在不同 CPU 上有不同延迟；更少指令、更多并行、更多寄存器之间都存在取舍。Apple、Cortex、Neoverse 等不是一个统一的性能模型。</p>
+<p class="note"><strong>与 LLVM 的联系：</strong>指令选择、机器指令组合、调度和寄存器分配共同影响代码质量；实际流水线包含多个阶段，调度也可能发生在寄存器分配前后。不要把一个简化流程图当作所有目标的固定 pass 顺序。<a href="README.html#ref-llvm">[4]</a></p>
+
+
+</section>
+<section id="worked"><h2>逐步推导与硬件原理</h2>
+
+<h3>先用一个假想处理器算时间</h3>
+<p>设一种算术指令延迟为 4 周期，每周期最多启动一条，并假设操作数读取、结果转发和其他资源都不额外限制。四条依赖链上的指令最早分别在第 0、4、8、12 周期启动，最后结果在第 16 周期就绪。四条彼此独立的指令可在第 0、1、2、3 周期启动，最后结果在第 7 周期就绪。</p>
+<pre><code>依赖链： A ──4──&gt; B ──4──&gt; C ──4──&gt; D
+独立项： A、B、C、D 可以相互重叠
+
+以上是教学模型，不是某颗芯片的测试结果。</code></pre>
+<p>“每周期启动一条”描述吞吐能力，不意味着每条只用一周期。流水线可以让不同运算占据不同阶段。若 CPU 有更多执行通道，独立项还可能更快；若译码、加载或提交成为瓶颈，则仅增加算术资源未必有效。</p>
+<h3>真依赖、反依赖与输出依赖</h3>
+<pre><code>add x0, x1, x2
+mul x3, x0, x4
+mov x0, x5</code></pre>
+<p>第二条要读第一条的 x0，这是读后写依赖（RAW）：没有算出第一条结果，就不能正确完成第二条。第三条写 x0，但不能让第二条误读到新值，这是写后读问题（WAR，也称反依赖）。第一条和第三条都写 x0，还涉及写后写（WAW，也称输出依赖）。后两类主要来自名字复用。</p>
+<p>重命名可以给第一条的新 x0 分配内部位置 P10，让第二条读取 P10；再给第三条的新 x0 分配 P11。两次写不同内部位置，第二条仍能取到正确的旧版本。RAW 依赖仍存在：P10 的值必须真正算出来。P10/P11 是解释用名字，并不是 A64 软件可直接编码的寄存器。</p>
+<h3>乱序执行不是任意重排文本</h3>
+<p>许多高性能实现会维护按程序顺序进入的指令窗口，按就绪情况发射，按架构要求提交。后面的独立计算可以先完成，但前面未决的异常、分支和资源限制会影响它能前进多远。一次长延迟加载若阻塞链上工作，CPU 可以寻找其他独立工作；如果窗口里全是依赖该加载的指令，乱序也无从创造并行。</p>
+<p>访存还需要加载/存储队列等机制处理可能相同的地址、转发和顺序约束。CPU 可以对未知依赖进行预测，并在发现错误后恢复；编译器输出的程序则不能靠“也许地址不同”违反语言语义。</p>
+<h3>重新审视多个累加器</h3>
+<p>把长求和拆成四条链，意味着同时保留四个部分和。对于足够长、适合重组的无符号整数循环，这可能缩短关键依赖；但如果原来瓶颈在读取数据，增加累加器未必有收益。若增加的活跃值造成 spill，额外访存还可能抵消收益。尾部处理、最后合并和指令缓存压力都不能忽略。</p>
+<p>对于浮点数，不能把数学实数的结合律直接套到有限精度。一个小模型：当 a 很大、b=-a、c 很小时，(a+b)+c 可能保留 c，而 a+(b+c) 中 c 可能先被舍入丢掉。是否允许重组取决于语言、IR 与编译选项所允许的数值行为，不是只由硬件吞吐决定。</p>
+<h3>指令数、关键路径、资源三种视角</h3>
+<ul><li><strong>指令数：</strong>影响取指、译码和代码体积，但不同指令内部工作量可以不同。</li><li><strong>关键路径：</strong>最长的真依赖链约束结果最早就绪时间，更多执行单元不能直接消除它。</li><li><strong>资源占用：</strong>大量互不依赖的加载也可能把加载通道或内存带宽用满，短依赖链并不保证快。</li></ul>
+<p>LLVM 目标描述里的调度模型是在这些维度上对具体 CPU 做近似建模。模型不是运行时全部状态的模拟器，却能帮助编译器避免明显的资源与延迟问题。同一 ISA 在不同 CPU 上需要不同代价评估，正是“架构等价但优化策略不同”的来源。</p>
+<p class="note"><strong>读汇编时的实用顺序：</strong>先确认语义，再画真依赖，再数加载存储与关键资源，最后查看具体 CPU 的资料。只有需要判断实际收益时，才设计性能实验；此处不要求在手机上跑基准。</p>
+
+</section>
+<section id="practice"><h2>自测与推导练习</h2>
+<div class="exercise quiz" id="quiz-5">
+<h3>自测 5 · 寄存器重命名能否解决编译器寄存器不足造成的所有 spill？</h3>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>能，内部物理寄存器更多就能避免全部 spill</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>不能，硬件重命名不会增加软件可命名的架构寄存器</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="quiz-5-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="quiz-5-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不能。硬件重命名解决的是执行期间的名字复用和相关依赖；编译器必须用 ISA 可命名的寄存器表达程序状态。已生成的栈加载和存储仍然存在。物理寄存器多，不等于软件突然拥有更多架构寄存器。</p></details>
+</div><div class="exercise quiz" id="worked-5"><h3>纸笔练习 · 先推导，再对照</h3><p>教学模型：运算延迟 4 周期，每周期可启动 1 条，四条运算分别是依赖链或完全独立。求最后结果最早就绪时间，并说出两个真实 CPU 中可能破坏该估计的因素。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="worked-5-input">你的推导</label><textarea id="worked-5-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-5-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-5-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>依赖链在 0、4、8、12 周期启动，最后在 16 就绪；独立项在 0、1、2、3 启动，最后在 7 就绪。检查方法是给每条操作列输入就绪、资源可用、结果就绪三个时间。真实因素例如加载未命中、发射资源冲突、操作数未就绪、窗口容量或分支恢复；这是算术教学模型，不是性能测量。</p></details></div>
+</section>
+<div class="pager"><a href="04-control.html">← 第 4 章</a><a href="README.html">总目录</a><a href="06-ordering-simd.html">第 6 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

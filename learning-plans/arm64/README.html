@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>ARM64 第一阶段：离线学习讲义</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>ARM64 第一阶段：离线学习讲义</h1><p class="lead">从硬件执行机制理解 AArch64，为编译器中后端建立可以迁移的机器模型。</p><div class="pager"><a href="README.html">总目录</a><a href="01-machine.html">开始第 1 章 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#start">离线打开与学习方式</a></li><li><a href="#route">六章正文，从这里开始</a></li><li><a href="#layers">贯穿全书的四个层次</a></li><li><a href="#review">综合复习与编译器后端入口</a></li><li><a href="#sources">资料与证据边界</a></li></ul></nav><main id="content"><section id="start"><h2>离线打开与学习方式</h2>
+<p class="portable-entry note"><strong>手机阅读推荐：</strong><a href="arm64-offline.html">打开或下载六章完整单文件版</a>。全部内容与自测内置，章节只作文件内跳转，无需相邻文件访问。</p>
+<p>这是一套已经写好的入门讲义。六章均包含概念解释、逐步推导、硬件原理、编译器联系、交互自测和解析，直接顺序阅读即可，不需要复制提示词，也不需要联网补齐正文。</p>
+<p><strong>完整复制 arm64 文件夹，打开其中的 README.html。</strong>文件夹内有总目录、六章正文、样式和自测脚本。保持文件间相对位置；外部资料仅作可选延伸。不要只复制这一份目录文件。</p>
+<p>默认你会基本 C/C++ 函数、整数与指针，不要求汇编基础。建议约 12—16 小时，按理解程度调整。正文不依赖脚本；选择/填写后查看答案需要阅读器允许本地脚本，禁用时仍可展开参考答案。自测不联网、不上传、不自动保存输入。</p>
+<p>每章顺序为“基本概念 → 逐步推导 → 自测”。手机无需编译器，纸笔推导即可学习；可选工具命令只是之后观察编译结果的方式。汇编是符合所述前提的教学序列，未宣称已在你的设备运行或完成性能测量。</p>
+<p class="note">阅读器须支持打开本地 HTML 及相对链接。若手机文件应用只显示预览或源码，请换用支持本地网页的浏览器或阅读器；这是打开方式的支持范围，正文与答案都已在文件夹里。</p>
+</section>
+<section id="route"><h2>六章正文，从这里开始</h2>
+<ol><li><a href="01-machine.html"><strong>第 1 章 · 机器如何执行程序</strong></a><p>先把状态、指令与执行分开；手推 3a+b，理解架构结果与内部执行。</p></li><li><a href="02-compute.html"><strong>第 2 章 · 寄存器、位宽与指令选择</strong></a><p>从 W/X 关系和补码出发，推导扩展、立即数构造与乘加覆盖。</p></li><li><a href="03-memory.html"><strong>第 3 章 · 地址、访存与存储层次</strong></a><p>逐字节推导数组地址，理解缓存、TLB、别名和 spill。</p></li><li><a href="04-control.html"><strong>第 4 章 · 控制流、函数调用与栈</strong></a><p>手推分支与跨函数调用，跟踪 SP、返回地址和保存责任。</p></li><li><a href="05-cpu.html"><strong>第 5 章 · 流水线、乱序与性能判断</strong></a><p>计算依赖链与独立操作的时间，理解重命名、乱序窗口与成本模型。</p></li><li><a href="06-ordering-simd.html"><strong>第 6 章 · 内存顺序与向量计算</strong></a><p>完整分析发布数据的同步前提，再手推 Neon 四通道数组相加。</p></li></ol><p id="machine"><a href="01-machine.html">进入第 1 章：机器如何执行程序 →</a></p><p id="compute"><a href="02-compute.html">进入第 2 章：寄存器、位宽与指令选择 →</a></p><p id="memory"><a href="03-memory.html">进入第 3 章：地址、访存与存储层次 →</a></p><p id="control"><a href="04-control.html">进入第 4 章：控制流、函数调用与栈 →</a></p><p id="cpu"><a href="05-cpu.html">进入第 5 章：流水线、乱序与性能判断 →</a></p><p id="ordering"><a href="06-ordering-simd.html">进入第 6 章：内存顺序与向量计算 →</a></p>
+</section>
+<section id="layers"><h2>贯穿全书的四个层次</h2>
+<dl><dt>通用知识</dt><dd>位表示、数据依赖、局部性、调用协作、有限资源和优化合法性。</dd><dt>A64 的具体规则</dt><dd>指令语义、寄存器视图、寻址方式、立即数编码和扩展指令。</dd><dt>微架构</dt><dd>流水线、乱序窗口、缓存容量、执行单元数量和具体指令代价。</dd><dt>ABI 与平台</dt><dd>参数结果传递、寄存器保存与栈约束；具体系统可能补充自己的规则。</dd></dl><p>暂缓异常级、页表位格式、完整指令编码表、密码学扩展和 SME。x86-64 是主要对照；不会用“RISC 更快”“指令更少就更快”等口号代替条件分析。</p>
+</section>
+<section id="review"><h2>综合复习与编译器后端入口</h2>
+
+<p>重新看<a href="03-memory.html">第 3 章</a>的 <code>f(a, i, k)</code>。尝试连续解释：参数如何进入寄存器 → 元素大小如何影响地址 → LDR 如何取数 → ADD 如何使用加载结果 → 结果如何返回 → 为什么可能没有栈帧 → 这段代码的性能为什么还取决于 CPU 与缓存。</p>
+<p>再做三次变化：① 把元素改成 uint32_t，观察载入宽度、索引缩放和扩展；② 在中间调用另一个函数，判断哪些活跃值必须跨调用保存；③ 把单次计算改成循环，判断依赖链、访存局部性和向量化机会。先推理，暂不要求实际运行。</p>
+<p>当你能解释上述变化，并把每条依据归到“通用原理 / ISA / 微架构 / ABI”之一，就有了继续学习后端的起点。不要求背出全部指令。</p>
+<h3>接到编译器中后端</h3>
+<ul><li><strong>类型与操作合法化：</strong>IR 的类型和运算能否直接由目标支持？</li><li><strong>指令选择：</strong>怎样把表达式、地址和条件匹配为机器指令？</li><li><strong>寄存器分配：</strong>有限寄存器、调用保存责任与 spill 如何影响生成代码？</li><li><strong>调度与成本模型：</strong>怎样平衡依赖、执行资源、代码大小与寄存器压力？</li><li><strong>中端与目标的接口：</strong>别名、浮点语义、原子语义决定变换是否合法，目标信息参与判断是否值得做。</li></ul>
+<h3>可选：之后在电脑上观察编译结果</h3>
+<pre><code>// probe.c：不依赖系统头文件
+unsigned long long f(
+    const unsigned long long *a,
+    unsigned long long i,
+    unsigned long long k) {
+    return a[i] + k;
+}</code></pre>
+<pre><code>clang --version
+clang --target=aarch64-none-elf \
+  -O2 -S probe.c -o probe.s</code></pre>
+<p>前提是所安装的 Clang 包含 AArch64 目标支持；这里只生成汇编，不链接、不执行，所选裸机目标也不等于手机或 macOS 的 ABI。记录自己的版本再比较输出。本次材料检查使用 Apple Clang 17.0.0，已对该例生成 AArch64 裸机目标汇编，并对主要教学指令序列完成汇编解析；没有链接、实际执行或性能测试。你的其他设备无需安装工具即可阅读正文。</p>
+
+<h3>综合题的逐步解析</h3><p>对 f(a,i,k)，先用 ABI 确定入口参数位置；再用元素大小把索引变为字节偏移；匹配 LDR 的缩放寻址；加载结果与 k 相加；把结果留在 x0，RET 根据 x30 返回。没有跨调用活跃值或必须落内存的对象时，不必建立栈帧。结果正确由语义决定，实际耗时还依赖加载命中、依赖延迟和具体 CPU。</p><p>改为 uint32_t 元素时，索引缩放和读取宽度改变；插入函数调用时，跨调用活跃值要避开可被破坏的寄存器或另行保存；改为循环时，循环携带依赖、别名与边界决定重排和向量化是否合法，缓存与成本模型决定收益。每次都先重新证明语义，再讨论性能。</p>
+</section>
+<section id="sources"><h2>资料与证据边界</h2>
+
+<p>正文是面向本阶段的综合讲解；下面是核查与延伸入口，核查日期为 2026-11-06。在线文档会更新，具体指令合法形式仍以对应架构与目标特性为准。离线阅读不依赖这些链接。</p>
+<ol><li id="ref-a64"><a href="https://developer.arm.com/documentation/102374">Arm：A64 Instruction Set Architecture Guide</a>。查指令类别、寻址、立即数与条件执行；先读总览，不逐项背诵。</li>
+<li id="ref-registers"><a href="https://support.arm.com/documentation/100069/0606/Overview-of-AArch64-state/Registers-in-AArch64-state">Arm：Registers in AArch64 state</a>。核对 W/X 视图、写入清零和特殊寄存器。</li>
+<li id="ref-abi"><a href="https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst">Arm：AAPCS64</a>。核对普通调用的寄存器职责和栈约束，平台扩展需另外核对。</li>
+<li id="ref-llvm"><a href="https://www.llvm.org/docs/CodeGenerator.html">LLVM：The Target-Independent Code Generator</a>。连接合法化、指令选择、调度和寄存器分配。</li>
+<li id="ref-order"><a href="https://support.arm.com/documentation/102336/0100/Memory-ordering">Arm：Memory ordering</a>。理解弱顺序以及排序约束的必要性。</li>
+<li id="ref-vector"><a href="https://learn.arm.com/learning-paths/servers-and-cloud-computing/sve/sve_basics/">Arm：From Neon to SVE</a>。区分固定宽度 SIMD 与可伸缩向量。</li></ol>
+<p>硬件背景补充：<a href="https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/Learn%20the%20Architecture/Armv8-A%20Instruction%20Set%20Architecture.pdf?revision=ebf53406-04fd-4c67-a485-1b329febfb3e">Arm：Armv8-A Instruction Set Architecture</a>，可延伸阅读架构执行模型与内部乱序实现的区别。</p>
+<p>校验范围：HTML 结构、相对链接、文件夹独立复制后的资源完整性与十二道自测交互逻辑已检查；主要指令序列通过 Apple Clang 17.0.0 的 AArch64 汇编解析。浏览器工具因安全策略限制本地文件访问，尚未完成桌面与手机视觉核验。性能段落只提供定性推理，不提供某颗 CPU 的实测周期或“哪个平台必然更快”的结论。并发例子是有明确前提的语言语义说明，不是完整并发算法。</p>
+
+</section>
+<div class="pager"><a href="README.html">总目录</a><a href="01-machine.html">开始第 1 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>06 · 内存顺序与向量计算</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>06 · 内存顺序与向量计算</h1><p class="lead">先读正文和完整推导，再独立作答。标明平台与假设的地方决定了结论的适用范围。</p><div class="pager"><a href="05-cpu.html">← 第 5 章</a><a href="README.html">总目录</a><a href="README.html#review">综合复习 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#foundation">先建立基本概念</a></li><li><a href="#worked">逐步推导与硬件原理</a></li><li><a href="#practice">自测与推导练习</a></li></ul></nav><main id="content"><section id="foundation"><h2>先建立基本概念</h2>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h3>单线程正确，不等于其他核心按同样顺序观察</h3>
+<p>区分三件事：编译器改变指令排列、CPU 内部改变执行时机、其他核心观察到访存效果的顺序。它们有关联，但不能合成一个“乱序”。缓存一致性主要约束同一内存位置的写入如何被各核心一致看待；内存一致性模型还约束不同位置的访问之间允许哪些顺序与结果。</p>
+<p>AArch64 使用弱内存顺序模型；常见普通可缓存内存上的 x86-64 顺序约束更强，但这不代表 x86 没有乱序执行，也不代表它上的 C++ 并发程序不需要原子与同步。ISA 内存模型与语言内存模型之间需要编译器正确映射。<a href="README.html#ref-order">[5]</a></p>
+<h3>用发布数据理解 acquire/release</h3>
+<pre><code>// C++ 示意：flag 是 std::atomic&lt;bool&gt;
+// 初始 false；payload 只由生产者写一次
+// 生产者
+payload = 42;
+flag.store(true, std::memory_order_release);
+
+// 消费者
+if (flag.load(std::memory_order_acquire)) {
+    use(payload);
+}</code></pre>
+<p>在这个限定场景里，如果 acquire 读到该 release 写入的 true，就建立同步，使先前写入的 payload 可以被消费者正确使用。若 flag 是普通变量，这段代码不能借助“处理器应该按顺序”来保证正确，还会涉及语言层的数据竞争。</p>
+<p>A64 提供 LDAR/STLR 这类带 acquire/release 语义的访存，以及 DMB 等屏障。具体 C++ 原子操作如何降低，还依赖目标特性、类型和编译器实现。普通 LDR/STR 不会自动提供所有所需同步；DMB、DSB、ISB 也不是可以随意互换的“万能刷新”。本阶段理解目的即可，暂不背屏障类型。</p>
+<h3>向量是数据并行，不是另一种线程</h3>
+<p>SIMD 用一条指令对多个数据通道执行同类操作。AArch64 的 Advanced SIMD（常称 Neon）使用固定宽度寄存器和通道布局：例如一个 128 位向量可容纳 4 个 32 位整数。SVE 则引入可伸缩向量和谓词，允许代码围绕运行时向量长度组织循环。支持哪些扩展、向量长度是多少，要看目标，不能从“arm64”三个字推断。<a href="README.html#ref-vector">[6]</a></p>
+<p>数组相加 <code>c[i] = a[i] + b[i]</code> 很适合说明向量化，但编译器仍要考虑数组是否重叠、循环长度、尾部元素、对齐和运算语义。SIMD 是跨平台概念；Neon、SVE 是 Arm 的具体体系，x86 的 SSE/AVX 则是其他具体实现。</p>
+<p class="note"><strong>本阶段的边界：</strong>先知道并发顺序与向量特性会影响优化合法性和指令选择。原子重试循环、屏障域、SVE 指令细节与完整向量化算法留给后续专题。</p>
+
+
+</section>
+<section id="worked"><h2>逐步推导与硬件原理</h2>
+
+<h3>为什么一个核心先写数据，另一个核心仍需要同步</h3>
+<p>把执行想成“先算完就立刻对所有核心可见”，容易忽略存储缓冲、缓存一致性通信和不同地址传播之间的约束。一个核心可以先把写操作放入缓冲，再继续执行；其他核心何时能够观察到不同地址的写入，取决于架构内存模型与同步操作。不能仅凭源代码先后或反汇编先后推出跨核心观察顺序。</p>
+<p>这也不是“把缓存刷新干净”一个动作就能概括的问题。缓存一致性保证围绕某个位置的规则，acquire/release 则用于建立访问之间的顺序与同步关系。屏障本身也不等于锁，不会自动让一段读改写序列变成不可分割的原子操作。</p>
+<h3>发布例子的完整语义前提</h3>
+<pre><code>#include &lt;atomic&gt;
+int payload = 0;
+std::atomic&lt;bool&gt; ready{false};
+
+void produce() {
+    payload = 42;
+    ready.store(true, std::memory_order_release);
+}
+
+// consume 和 produce 可由不同线程调用
+// 假设只有一次发布，没有后续改写 payload
+int consume() {
+    if (ready.load(std::memory_order_acquire))
+        return payload;
+    return -1;
+}</code></pre>
+<p>设消费者读到 true，且这个 true 来自上面的 release 存储。生产者中的 payload 写入先于 release，release 与读取它的 acquire 建立同步，acquire 又先于消费者的 payload 读取，因此 payload 的写入先发生于读取。这个关系允许消费者安全取得 42。若消费者看到 false，它直接返回 -1，不读取 payload。</p>
+<p>如果生产者之后又不经同步地改写 payload，或者有其他未协调写入，原推理就不再足够。若将 ready 改为普通 bool，即使你在某次 x86 运行中碰巧看到 42，也不能证明 C++ 程序正确。若只改成 relaxed 原子，则 ready 自身的访问是原子的，但没有建立上述发布数据所需的同步关系。</p>
+<h3>原子读取、原子读改写与屏障分开理解</h3>
+<p>原子读取保证这次读取具有相应原子语义；原子读改写把“读取旧值并更新”的整个操作作为原子事件。对于一个共享计数器，普通加载、加一、存储组成三条指令，不因每次单独访存具有某种原子性就变成整体原子加一。</p>
+<pre><code>// 不是原子递增；两线程可能丢失更新
+ldr x1, [x0]
+add x1, x1, #1
+str x1, [x0]</code></pre>
+<p>两个线程都可能读到 7，各自写回 8，最后只增加一次。编译器降低原子 fetch_add 时可能使用独占访问重试序列，或在目标支持时选择 LSE 的原子指令；内存顺序还影响所选变体。这里先识别“不可分割的更新”和“更新与其他访存的顺序”是两个维度，不要求背完整矩阵。</p>
+<h3>把四个数组元素放进一条向量指令</h3>
+<p>假设 A、B、C 分别有至少四个 uint32_t 元素，存储互不重叠，指针对应可访问内存；不考虑并发读写。令 x0、x1、x2 分别指向它们：</p>
+<pre><code>ld1 {v0.4s}, [x0]
+ld1 {v1.4s}, [x1]
+add v2.4s, v0.4s, v1.4s
+st1 {v2.4s}, [x2]</code></pre>
+<p><code>.4s</code> 表示四个 32 位通道，不表示“有符号”这一语义。令 A=[1,2,3,4]、B=[10,20,30,40]，两次 LD1 载入四个元素，ADD 分别计算同位置的通道，最后存储 C=[11,22,33,44]。每个通道独立，不是把 128 位当作一个大整数加法并跨通道传递进位。</p>
+<p>如果循环只有 6 个元素，做完四个后还剩两个，不能为了省事无条件越界读取额外元素。固定宽度向量循环可用标量尾部或其他安全方案；SVE 的谓词让程序显式描述哪些通道有效，并可围绕向量长度组织循环。可伸缩设计是具体 ISA 特性，尾部处理与边界安全则是通用编译问题。</p>
+<h3>为什么编译器不总能把循环向量化</h3>
+<p>看 <code>a[i] = a[i-1] + 1</code>：这一轮的读取可能需要上一轮刚写的结果，它带有跨迭代依赖，不能套用“独立四个通道相加”的简单模板。某些递推可用专门变换处理，但需要额外证明。数组是否别名、浮点是否允许重组、异常与访存是否安全，同样影响向量化是否合法。</p>
+<p class="note"><strong>本章连接：</strong>并发同步与 SIMD 表面不同，却都提醒我们：优化必须先保留程序承诺的语义。AArch64 的指令与扩展决定实现手段，具体处理器决定成本；“更并行”不是绕过合法性证明的理由。</p>
+
+</section>
+<section id="practice"><h2>自测与推导练习</h2>
+<div class="exercise quiz" id="quiz-6">
+<h3>自测 6 · 如果程序使用了 SIMD，是否意味着使用了多个 CPU 核心？</h3>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>意味着，每个向量通道都由不同核心执行</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>不意味着，一个核心内部就可以执行 SIMD</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="quiz-6-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="quiz-6-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不意味着。一个核心内部就可以执行向量指令，对多个通道并行操作。多核线程并行是另一维度，二者还可以结合。类似地，CPU 内部指令级并行也不等同于 SIMD 或多线程。</p></details>
+</div><div class="exercise quiz" id="worked-6"><h3>纸笔练习 · 先推导，再对照</h3><p>两线程用普通 LDR/ADD/STR 对初值 7 的同一个计数器递增，各做一次，列出最后得到 8 的交错；再计算向量 [1,2,3,4] 与 [10,20,30,40] 相加结果。说明两例中的并行有何不同。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="worked-6-input">你的推导</label><textarea id="worked-6-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-6-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-6-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>一种交错：线程 A 读 7，线程 B 读 7，A 算 8 并写回，B 也算 8 并写回，最终 8。这说明多条操作不自动组成原子读改写；语言层还必须避免普通共享变量的数据竞争。向量结果为 [11,22,33,44]，表示单条指令的独立通道计算，不要求四个 CPU 核心。纸笔交错用于解释风险，不是可据以定义有数据竞争 C++ 程序行为的语言模型。</p></details></div>
+</section>
+<div class="pager"><a href="05-cpu.html">← 第 5 章</a><a href="README.html">总目录</a><a href="README.html#review">综合复习 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 前沿日报｜2026-11-11</title>
+  <link rel="stylesheet" href="../../assets/reading.css">
+</head>
+<body>
+<a class="skip-link" href="#content">跳到正文</a>
+<header>
+  <p><a href="../../index.html">学习首页</a> · <a href="index.html">分类目录</a></p>
+  <h1>AI 前沿日报｜2026-11-11</h1>
+</header>
+<nav aria-label="本页目录"><ul>
+  <li><a href="#overview">今日总览</a></li>
+  <li><a href="#industry">业界进展</a></li>
+  <li><a href="#systems">系统与编译器进展</a></li>
+  <li><a href="#github">GitHub 高价值项目洞察</a></li>
+  <li><a href="#research">科研进展</a></li>
+  <li><a href="#focus">本期最值得关注</a></li>
+</ul></nav>
+<main id="content">
+<p class="part-label">Part 1/3</p>
+<section id="overview">
+<h2>今日总览</h2>
+<ul>
+<li>Anthropic 发布 Fable 5.2 和受限的 Mythos 5.2。Google 将 Gemini 4 Carbon 扩展到公开付费入口。两次发布都值得用自己的任务比较完成率、时延和成本。</li>
+<li>MiniMax 公开 H3-Image 权重。TPU v7 推理案例拆解了跨层融合、KV 布局和并发之间的取舍。</li>
+<li>补收 Clang 静态分析器的生命周期建模，以及利用专家共同激活信息做 MoE 剪枝的 HOPE。</li>
+</ul>
+</section>
+<section id="industry">
+<h2>业界进展</h2>
+<h3 id="fable">Fable 5.2 与 Mythos 5.2 共享底模，交付范围不同</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议实践（1～3 小时）。</strong> Anthropic 于 11 月 9 日发布两款模型。Fable 面向一般使用场景，Mythos 采用不同的安全措施并限制访问。Fable 的标准 API 价格为每百万输入／输出 token 8／40 美元，Fast 模式为 16／80 美元。厂商称 Fast 的输出速率最高为标准模式的 2.5 倍，端到端收益取决于输入处理、工具调用和生成占比。<a href="https://www.anthropic.com/claude-fable-and-mythos-5-2">官方发布与评测</a></p>
+<p>在厂商公开的 FrontierCode 2.0 上，两代 Fable 同用 xhigh，5.2 得 49.1%，5.1 得 32.4%。FrontierSWE v2 分别为 69.9% 和 56.3%，使用各模型支持的最高 effort。后者可作为发布方选择的上限对比，生产预算仍需另测。API 默认 high，Claude 应用及 Claude Code 默认 medium。对长任务同时记录完成率、重试次数、工具调用耗时和实际账单，才能判断升级能否减少人工接管。<a href="https://www.anthropic.com/claude-fable-and-mythos-5-2">官方分数与测试口径</a></p>
+<p>迁移现有调用时优先检查 100 万 token 上下文、最多 12.8 万输出 token、始终启用的 adaptive thinking，以及强制工具选择和部分采样参数的限制。先用一批历史失败任务固定工具权限、时间上限与预算，再对比 medium 和 high，便于区分模型变化与默认设置带来的影响。<a href="https://platform.claude.com/docs/en/models/fable-5-2/overview">API 兼容性与限制</a></p>
+<h3 id="carbon">Gemini 4 Carbon 扩大开放，推理预算成为对比变量</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议实践（1～3 小时）。</strong> Google 11 月 10 日宣布扩大开放。10 月 28 日的受限版本已在此前日报覆盖，本次实质变化是付费 Gemini API、AI Studio、Android Studio 及部分面向消费者和企业的入口。API 每百万输入／输出 token 的介绍价为 2／10 美元，持续至 11 月 30 日，之后为 4／20 美元。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/">Google 开放公告、渠道与价格</a></p>
+<p>Google 公布了 CursorBench 4.0、WANDR 和 AutomationBench 等结果，也说明 Carbon 的推理 token 用量高于 Argon。更高的任务分数可能伴随较大的输出账单或较长的等待时间。评估时可固定工具、输入与最长运行时间，分开统计预填充、工具等待和输出，并观察一次通过率。公开版本与早期受限版本采用不同的安全配置，比较分数时应核对版本标注。<a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/">官方基准、使用说明与安全报告入口</a></p>
+<h3 id="h3-image">MiniMax H3-Image 公开权重，支持同一模型生成和编辑</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议深入（30～60 分钟）。</strong> MiniMax 于 11 月 10 日发布权重和模型卡。图像模型沿用 H3 的文本编码器，使用去掉音频层的 DiT，以六次网络前向完成采样，无需 classifier-free guidance。模型卡列出原生约 1600 万像素输出，包括 4096×4096 和 6272×2688。学习时可固定提示词和参考图，分别记录生成与编辑的显存、时延、文字准确性和未编辑区域的一致性。权重随自定义社区许可发布，使用条件以许可原文为准。<a href="https://huggingface.co/MiniMaxAI/MiniMax-H3-Image">模型卡、文件与许可</a></p>
+</section>
+<p class="part-label">Part 2/3</p>
+<section id="systems">
+<h2>系统与编译器进展</h2>
+<h3 id="tpu">TPU v7 上的 Muse Spark 把优化从算子扩展到整条解码路径</h3>
+<p><strong>质量 A｜重要性高｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> PyTorch 11 月 10 日披露在单台四芯片 TPU v7 主机上运行 816B Muse Spark Open 的实现。团队将 62 层的解码和验证编排进 Pallas 实现，让搬运与计算重叠。并发为 1～2 时，相对同项目的逐层基线，输出 token 间隔约减半。并发升高后，该优化的相对收益缩小。<a href="https://pytorch.org/blog/optimizing-muse-spark-open-on-tpu-v7-with-sglang-torchtpu/">实现与消融结果</a></p>
+<p>值得细读的是跨 RMS 归一化调整通信的位置。实现让各分片先做局部运算，将部分缩放推迟到投影结果，再折叠原本分开的归约。KV 缓存布局和主机 HiCache 则影响长上下文与多轮会话。这几项分别作用于通信、访存和缓存复用，需要在不同批量及序列长度下拆开测量。<a href="https://pytorch.org/blog/optimizing-muse-spark-open-on-tpu-v7-with-sglang-torchtpu/">归约、布局与缓存设计</a></p>
+<p>作者在由 393 条 Claude Code 轨迹构造的 AgentX 负载上给出两种运行点。按每请求 p90 交互速率及每芯片吞吐计，分别为 433／6,101 和 95／25,906 token/s。两个点显示同一系统的交互速率与吞吐取舍。跨硬件比较还需对齐量化、输出质量、负载和成本口径。<a href="https://pytorch.org/blog/optimizing-muse-spark-open-on-tpu-v7-with-sglang-torchtpu/">负载说明与性能曲线</a></p>
+<h3 id="clang">Clang 静态分析器沿调用与作用域传播生命周期信息</h3>
+<p><strong>质量 A｜重要性中｜证据 M1｜Personal Utility 高｜建议立即学习（1～3 小时）。</strong> LLVM 11 月 8 日的 GSoC 总结展示了如何让路径敏感分析消费 <code>lifetimebound</code> 等标注。<code>LifetimeModeling</code> 在调用后将返回值关联到来源，并在栈帧或 CFG 生命周期结束时标记失效。<code>DanglingPtrDeref</code> 使用同一份 <code>ProgramState</code> 检查内存访问和部分不透明调用，借助基对象区域处理子对象。<a href="https://blog.llvm.org/posts/2026-08-24-gsoc-lifetime-annotations-csa/">设计、示例与局限</a> · <a href="https://github.com/llvm/llvm-project/pull/213779">实现改动</a></p>
+<p>局部变量在循环中的重新声明需要清除上一轮的死亡标记。析构期间的告警抑制较粗，可能掩盖问题。按值传递的 <code>std::string_view</code>、<code>std::span</code> 和堆生命周期仍有覆盖缺口。可从回归测试选一组返回借用值的案例，对照普通编译诊断与静态分析器的结果，并改动一个分支检查告警如何随路径改变。<a href="https://github.com/llvm/llvm-project/pull/211552">测试与案例</a></p>
+</section>
+<section id="github">
+<h2>GitHub 高价值项目洞察</h2>
+<h3 id="nvke">NVKE 与 NVKR 分离集群控制和节点软件供给</h3>
+<p><strong>质量 B｜重要性中｜证据 M1｜Personal Utility 高｜建议深入（30～60 分钟）。</strong> NVIDIA 11 月 10 日的文章说明现有 NVKE 与 NVKR 如何配合交付 GPU Kubernetes 集群。NVKE 的 REST API 和控制器管理集群生命周期，临时 seed 集群引导管理集群，后续由 NICo 和 Cluster API 供应节点。NVKR 提供固定版本的操作系统、Kubernetes 和节点软件。可先读两边的版本和节点定义，再用升级回滚、控制器故障和制品不可用等场景检查恢复路径。当前材料主要说明组件边界，缺少可比较的独立故障恢复数据。<a href="https://developer.nvidia.com/blog/manage-kubernetes-clusters-for-gpu-infrastructure-with-nvidia-kubernetes-engine/">集成架构</a> · <a href="https://github.com/dsx-ai-factory/nvke">NVKE</a> · <a href="https://github.com/dsx-ai-factory/nvkr">NVKR</a></p>
+</section>
+<p class="part-label">Part 3/3</p>
+<section id="research">
+<h2>科研进展</h2>
+<h3 id="hope">HOPE 用共同激活信息选择要保留的 MoE 专家</h3>
+<p><strong>质量 B｜重要性中｜证据 M1｜Personal Utility 高｜建议深入（30～60 分钟）。</strong> 论文在 9 月更新至 v2，Amazon 11 月 9 日发布技术解读。HOPE 在校准数据上估计两位专家共同激活时的加权输出交互，构造二次目标，再将连续松弛解转回定额的专家集合。只保留对角项时，目标近似于按单个专家贡献排序的 REAP。作者报告的差距主要出现在 40%～50% 剪枝区间，10%～20% 时收益较小。公开实现可用于对比校准数据对专家选择的影响，作者的质量实验仍需与同一推理后端的端到端性能测量分开看。<a href="https://arxiv.org/abs/2609.18916">论文</a> · <a href="https://huggingface.co/blog/amazon/higher-order-pruning-experts">作者技术解读</a> · <a href="https://github.com/awslabs/HOPE">实现与校准入口</a></p>
+</section>
+<section id="focus">
+<h2>本期最值得关注</h2>
+<ol>
+<li><strong>TPU v7 解码。</strong> 结合并发消融看跨层融合、归约和缓存分别解决什么问题，约 1～3 小时。</li>
+<li><strong>Clang 生命周期检查。</strong> 跟踪一次返回借用值到栈帧销毁的状态传播，再读未覆盖的值类型和析构边界，约 1～3 小时。</li>
+</ol>
+</section>
+</main>
+<footer><a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
+</body>
+</html>

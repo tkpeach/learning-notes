@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>02 · 寄存器、位宽与指令选择</title><link rel="stylesheet" href="reading.css"><script src="quiz.js" defer></script></head>
+<body><a class="skip-link" href="#content">跳到正文</a><header><div class="eyebrow">AARCH64 · 第一阶段 · 离线学习讲义</div><h1>02 · 寄存器、位宽与指令选择</h1><p class="lead">先读正文和完整推导，再独立作答。标明平台与假设的地方决定了结论的适用范围。</p><div class="pager"><a href="01-machine.html">← 第 1 章</a><a href="README.html">总目录</a><a href="03-memory.html">第 3 章 →</a></div></header><nav id="contents" aria-label="本页目录"><p><a href="README.html">完整学习目录</a></p><ul><li><a href="#foundation">先建立基本概念</a></li><li><a href="#worked">逐步推导与硬件原理</a></li><li><a href="#practice">自测与推导练习</a></li></ul></nav><main id="content"><section id="foundation"><h2>先建立基本概念</h2>
+
+<p class="meta">建议 2—2.5 小时 · 先理解因果，再记指令</p>
+
+<h3>寄存器名字与数据宽度</h3>
+<p>AArch64 有 x0—x30 这 31 个通用整数寄存器。w0—w30 是同一组寄存器的低 32 位视图，并不是另一组独立存储。写入 w0 会把 x0 的高 32 位清零；读取 w0 只看低 32 位。SP 是栈指针；XZR/WZR 读取为零、写入被丢弃。指令中的某些寄存器编码会按指令位置解释为 SP 或零寄存器，不能把它们当作任意可互换的 x31。<a href="README.html#ref-registers">[2]</a></p>
+<pre><code>// 初始 x0 = 0xffffffffffffffff
+mov w0, #1
+// 现在 x0 = 0x0000000000000001</code></pre>
+<p>寄存器里只有比特。有符号与无符号解释要结合运算：同样的加法比特电路可计算两者的低位结果，但比较、右移和扩展时必须选择正确语义。A64 的 ADD 产生固定位宽结果；这不等于 C/C++ 的有符号溢出也有相同语言语义。编译器还必须遵守源语言及 IR 的约束。</p>
+<h3>为什么常量有时需要多条指令</h3>
+<p>A64 指令固定为 32 位编码。编码既要说明操作种类，也要容纳寄存器和其他参数，因此无法在一条这样的指令里直接容纳任意 64 位常量。不同指令给立即数分配的位和解释方式不同：例如 ADD 的常见立即数形式使用 12 位无符号数，可选择左移 12 位。不是任意整数都能直接写成它的操作数。<a href="README.html#ref-a64">[1]</a></p>
+<p>构造大常量可以组合 MOVZ/MOVK，某些常量可用其他编码或从内存加载。汇编里的 MOV 还可能是某条真实指令的别名；别名不一定增加机器指令，汇编器伪指令则可能展开。看汇编文字和看最终机器编码，是两个观察层次。</p>
+<h3>计算形状与指令选择</h3>
+<pre><code>// 无符号 64 位，结果取低 64 位
+// return a * b + c;
+madd x0, x0, x1, x2
+ret</code></pre>
+<p>在参数依次位于 x0、x1、x2 的调用约定下，MADD 可以表达整数乘加。它体现了“一个表达式形状可以匹配一条目标指令”。但若乘积还被其他地方使用，融合未必消除原来的乘法；合法性、共享使用和目标成本都要考虑。整数 MADD 与浮点融合乘加的舍入问题也不同。</p>
+<p class="note"><strong>平台对比：</strong>位宽与编码空间限制是通用问题；W/X 的对应规则、立即数集合和 MADD 的具体语义属于 A64。x86-64 使用可变长度编码，但同样不是所有常量、操作数组合都可任意编码。不要把 RISC 理解成“每条指令耗时一个周期”。</p>
+
+
+</section>
+<section id="worked"><h2>逐步推导与硬件原理</h2>
+
+<h3>先把有符号与无符号解释算清楚</h3>
+<p>以 8 位数作缩小模型：比特 11111111 按无符号解释是 255，按二进制补码解释是 -1。把同一比特串加 1，保留低 8 位都会得到 00000000。区别不在“寄存器知道它是负数”，而在语言允许什么，以及后续使用哪种比较、扩展或移位指令。</p>
+<p>右移最能看出区别：逻辑右移补零，算术右移复制符号位。8 位示意中，11110000 逻辑右移 1 位得到 01111000，算术右移得到 11111000。实际 A64 的 LSR 与 ASR 按相应寄存器宽度处理。把小位宽有符号值转成大位宽时，需要符号扩展；无符号值通常做零扩展。</p>
+<pre><code>// x0 中低 32 位 = 0xffffffff
+// 两种操作分别从相同初始值开始
+mov  w1, w0
+// x1 = 0x00000000ffffffff
+sxtw x2, w0
+// x2 = 0xffffffffffffffff</code></pre>
+<p>MOV 的 W 形式通过写入 w1 清零上半部；SXTW 将一个 32 位值按有符号数扩展到 64 位。它们在低 32 位相同，上半部不同。编译器降低整数转换时，必须知道源类型、目标类型和使用方式。</p>
+<h3>一次算清楚一组立即数</h3>
+<p>以 ADD 的立即数形式为例：它可以表达 0—4095，或将这 12 位数左移 12 位。4096 可以写成 1 左移 12 位；4097 既不在 0—4095 中，也不是 4096 的整数倍，所以不能用同一条 ADD 立即数形式直接表达。这个限制来自编码格式，而不是加法器不会计算 4097。</p>
+<pre><code>// x1 = x0 + 4096
+add x1, x0, #1, lsl #12
+
+// x1 = x0 + 4097，一种可行拆分
+add x1, x0, #1, lsl #12
+add x1, x1, #1</code></pre>
+<p>更大的常量可以先放进寄存器再做寄存器加法。例如 MOVZ 写入一个 16 位片段并清零其他位，MOVK 则保留其他位，只替换选定片段：</p>
+<pre><code>// 构造 x3 = 0x0000000012345678
+movz x3, #0x5678
+movk x3, #0x1234, lsl #16</code></pre>
+<p>第一步得到 0x5678，第二步把第 16—31 位改成 0x1234。完整任意 64 位值可按更多 16 位片段构造，但某些值存在更短的写法。编译器需要结合常量形状、重用次数和目标成本决定方案。</p>
+<h3>把“指令选择”从术语变成具体推理</h3>
+<p>假设 IR 中有乘法 t=a*b 与加法 r=t+c，且都是同宽度无符号整数，结果取低位。若 t 只用于这一次加法，MADD 可以覆盖两个运算节点，并让中间结果不必单独占一个架构寄存器。如果另一个结果还要使用 t，那么只生成 MADD 就丢掉了那个需求；需要保留乘积或寻找其他组合，指令数和寄存器压力都可能改变。</p>
+<p>这正是你已有指令选择知识中的“共享节点不能随意淹没”：机器表达式看起来更紧凑，不代表对整个数据流图都更好。先问语义是否等价，再问中间结果是否仍然需要，最后才评估资源和代码大小。</p>
+<h3>“ISA 不支持”与“这条指令形式不支持”</h3>
+<p>如果某个运算不能直接放入一条指令，可能仍然能用多条指令实现。大常量是操作数形式的问题；大于原生寄存器位宽的整数加法则可能需要低位相加并向高位传递进位。合法化负责把目标无法直接表示的类型与操作，转成目标可表达的序列；指令选择再为合法表达找到机器实现。两者在真实后端中可能交互，不是所有“多条指令”都说明优化失败。</p>
+<p class="note"><strong>跨平台判断：</strong>x86-64 也存在寄存器子视图、立即数范围和指令组合限制，但具体规则不同；RISC-V 也有立即数与扩展问题，但不能把 A64 的 W/X 清零规则直接照搬。可迁移的是分析方法，必须查证的是具体编码与语义。</p>
+
+</section>
+<section id="practice"><h2>自测与推导练习</h2>
+<div class="exercise quiz" id="quiz-2">
+<h3>自测 2 · 如果 x0 的高 32 位原来非零，执行 add w0, w0, #1 后还会保留吗？</h3>
+<form hidden novalidate>
+<fieldset><legend>请选择一个答案</legend><label class="quiz-option"><input type="radio" name="choice" value="0" data-correct="false"><span>会保留原来的高 32 位</span></label><label class="quiz-option"><input type="radio" name="choice" value="1" data-correct="true"><span>高 32 位会清零</span></label><label class="quiz-option"><input type="radio" name="choice" value="2" data-correct="false"><span>取决于加法是否产生进位</span></label></fieldset>
+<div class="quiz-actions"><button type="submit" aria-controls="quiz-2-answer" aria-expanded="false">检查并查看答案</button><button type="reset" class="quiz-reset">重新作答</button></div>
+<p class="quiz-status" role="status" aria-live="polite"></p>
+</form>
+<details id="quiz-2-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不会。结果写入 w0 时会清零 x0 的高 32 位。进一步要区分：32 位无符号结果扩展到 64 位时这样做很自然；需要有符号扩展时还要正确处理符号位，不能把清零当作符号扩展。</p></details>
+</div><div class="exercise quiz" id="worked-2"><h3>纸笔练习 · 先推导，再对照</h3><p>从 x0=0x00000000ffffffff 开始，分别推导 mov w1,w0 与 sxtw x2,w0 的结果。再解释为什么 x0+4097 通常不能用这里介绍的一条 ADD 立即数形式表达。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<form hidden novalidate><label class="quiz-label" for="worked-2-input">你的推导</label><textarea id="worked-2-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-2-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-2-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>x1=0x00000000ffffffff，x2=0xffffffffffffffff；前者零扩展，后者把低 32 位的符号位扩展。4097 超出未移位的 12 位范围，且不是 4096 的整数倍。检查：将 4097 与 0—4095 以及 n×4096 两组允许值对照。结论只针对这里的 ADD 立即数形式，不代表整个 ISA 无法计算该值。</p></details></div>
+</section>
+<div class="pager"><a href="01-machine.html">← 第 1 章</a><a href="README.html">总目录</a><a href="03-memory.html">第 3 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>
