@@ -3,9 +3,9 @@
   'use strict';
   document.querySelectorAll('.quiz').forEach(function (quiz) {
     var form = quiz.querySelector('form');
-    var answer = quiz.querySelector('details');
     var status = quiz.querySelector('.quiz-status');
     var submit = form.querySelector('[type="submit"]');
+    var answer = document.getElementById(submit.getAttribute('aria-controls'));
     var explanation = form.querySelector('textarea');
     function clearFeedback() {
       answer.hidden = true;
@@ -38,7 +38,7 @@
       (explanation || form.querySelector('input')).focus();
     });
     clearFeedback();
-    quiz.classList.add('enhanced');
+    answer.classList.add('quiz-answer');
     form.hidden = false;
   });
 }());

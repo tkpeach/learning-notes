@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>第 09 章讲义：用 C++ 创建、遍历与修改 IR</title>
   <link rel="stylesheet" href="../../assets/reading.css">
+  <script src="../../assets/reading.js" defer></script>
 </head>
-<body>
+<body data-reading-progress>
   <a class="skip-link" href="#content">跳到正文</a>
-  <header>
+  <header id="top">
     <p><a href="../../index.html">学习首页</a> · <a href="README.html">专题入口</a> · <a href="../index.html">分类目录</a></p>
     <div class="eyebrow">MLIR · 专题学习</div>
     <h1>第 09 章讲义：用 C++ 创建、遍历与修改 IR</h1>
@@ -85,37 +86,37 @@
   return %delta : i32
 }
 </code></pre>
-<p>对应关系：</p>
-<div class="table-scroll" tabindex="0" role="region" aria-label="表格，可横向滚动"><table>
+<table class="table-compact">
+<caption>MLIR 文本与 IR 对象的对应关系</caption>
 <thead>
 <tr>
-<th>文本</th>
-<th>IR 对象/关系</th>
+<th scope="col">文本</th>
+<th scope="col">IR 对象/关系</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>func.func @difference</code></td>
+<th scope="row"><code>func.func @difference</code></th>
 <td>一个 <code>func::FuncOp</code>（也是 Operation），内部含函数体 Region</td>
 </tr>
 <tr>
-<td>函数体 <code>{ ... }</code></td>
+<th scope="row">函数体 <code>{ ... }</code></th>
 <td>函数 Region 的 entry Block</td>
 </tr>
 <tr>
-<td><code>%lhs: i32</code>、<code>%rhs: i32</code></td>
+<th scope="row"><code>%lhs: i32</code>、<code>%rhs: i32</code></th>
 <td>entry Block 的两个 Block arguments，类型都是 <code>i32</code></td>
 </tr>
 <tr>
-<td><code>%delta = arith.subi</code></td>
+<th scope="row"><code>%delta = arith.subi</code></th>
 <td><code>arith::SubIOp</code>；两个 Operand 分别引用 <code>%lhs</code> 和 <code>%rhs</code>；它定义 <code>%delta</code></td>
 </tr>
 <tr>
-<td><code>return %delta</code></td>
+<th scope="row"><code>return %delta</code></th>
 <td><code>func::ReturnOp</code> 的 Operand 引用 <code>%delta</code></td>
 </tr>
 </tbody>
-</table></div>
+</table>
 <p>同一个 Value 可以被多个 Operation 使用。Operation 结果和 Block 参数都属于 SSA 定义；不要把 <code>%arg</code> 当作 C++ 局部变量，也不要把 Operation 的 Operand 当作其所有权。</p>
 </section>
 <section class="chapter">
@@ -382,6 +383,11 @@ func.return %sum : i32
 <h2 id="下一步练习">下一步练习</h2>
 <p>练习会依 README 第 09 章安排：先统计两条 <code>arith.addi</code> 和一条 <code>arith.muli</code>；再从完整 C++ 工程骨架构造 <code>i32</code> 参数加一的函数，验证并打印。答案表只要求填写关键代码位置和检查结果；工程构建若需 CMake，将提供与 LLVM/MLIR 22.1.8 匹配的完整文件和命令。</p>
 </section>
+    <div class="reading-links">
+      <a href="chapter-09-learning-log.html">查看本章学习记录</a>
+      <a href="exercises/chapter-09/answers.html">打开第 09 章练习 →</a>
+      <a href="#top">返回页首 ↑</a>
+    </div>
   </main>
   <footer>学习内容持续维护 · <a href="../../docs/learning-conventions.html">组织与阅读约定</a></footer>
 </body>

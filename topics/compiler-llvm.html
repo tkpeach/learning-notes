@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Compiler &amp; LLVM</title>
   <link rel="stylesheet" href="../assets/reading.css">
+  <script src="../assets/reading.js" defer></script>
 </head>
-<body>
+<body data-reading-progress>
   <a class="skip-link" href="#content">跳到正文</a>
-  <header>
+  <header id="top">
     <p><a href="../index.html">学习首页</a> · <a href="index.html">分类目录</a></p>
     <div class="eyebrow">主题笔记</div>
     <h1>Compiler &amp; LLVM</h1>
@@ -78,7 +79,7 @@ multiple predecessors -&gt; φ(read(x,p1), read(x,p2), ...) -&gt; remove trivial
 <li>a{31,10}: 截取</li>
 <li>dag: operator + arguments，frontend做记录，由backend解读</li>
 </ul>
-<pre><code>class Instr&lt;bits&lt;4&gt; op, string desc&gt; {
+<pre><code class="language-tablegen">class Instr&lt;bits&lt;4&gt; op, string desc&gt; {
 bits&lt;4&gt; opcode=op;
 string name=desc;
 }
@@ -100,7 +101,7 @@ _
   -&gt; XXXGen*.inc -&gt; LLVM C++代码 #include
 </code></pre>
 <h3 id="pattern--pat">Pattern / Pat</h3>
-<pre><code>let Pattern = [(set GPR:$rd, (Op GPR:$rs1, GPR:$rs2))];
+<pre><code class="language-tablegen">let Pattern = [(set GPR:$rd, (Op GPR:$rs1, GPR:$rs2))];
 </code></pre>
 <ul>
 <li>整理成Matcher。</li>
@@ -490,6 +491,6 @@ RA
 </code></pre>
 </section>
   </main>
-  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a></footer>
+  <footer>学习内容持续维护 · <a href="../docs/learning-conventions.html">组织与阅读约定</a> · <a href="#top">返回页首 ↑</a></footer>
 </body>
 </html>

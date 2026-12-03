@@ -70,6 +70,10 @@ f:
 </form>
 <details id="quiz-4-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>它可能只使用参数寄存器和临时寄存器，没有必须占用栈内存的对象，也无须保存被调用者保存寄存器。没有嵌套调用时，x30 中的返回地址也可能直接使用。因此源代码有局部变量，不代表一定要建立栈帧。</p></details>
 </div><div class="exercise quiz" id="worked-4"><h3>纸笔练习 · 先推导，再对照</h3><p>使用正文 f 调用 g 的示例：入口 SP=0x8000，x19=99，a=5，b=7，g(5)=10。写出分配后的 SP、保存原 x19 的地址，以及返回时 x0、x19、SP。解释为何只保存 x30 仍不够。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<details class="exercise-hint">
+  <summary>查看提示：如何追踪 SP 与被覆盖的值</summary>
+  <p>以栈分配、调用前后和返回为界列状态。先判断前索引使用旧 SP 还是更新后的 SP，再定位保存 <code>x19</code> 的槽位。核对时分别检查返回值和调用者原有的状态。</p>
+</details>
 <form hidden novalidate><label class="quiz-label" for="worked-4-input">你的推导</label><textarea id="worked-4-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-4-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-4-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>分配后 SP=0x7fe0，保存原 x19 的地址为 0x7ff0；返回时 x0=17、x19=99、SP=0x8000。只保存 x30 能保住返回地址，却没有保证 b 跨调用保留：x1 可能被 g 破坏；若用 x19 保存 b，还必须恢复调用者原来的 x19。检查：对每次写入列出谁的旧状态必须恢复。例子不包含真实平台的安全插桩。</p></details></div>
 </section>
 <div class="pager"><a href="03-memory.html">← 第 3 章</a><a href="README.html">总目录</a><a href="05-cpu.html">第 5 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>

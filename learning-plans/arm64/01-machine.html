@@ -36,7 +36,16 @@ scale_add:
     add x0, x2, x1
     ret</code></pre>
 <p>第一条 ADD 的第三个操作数不是直接取 x0，而是取 x0 左移 1 位后的值，所以得到 a+2a。第一个操作数 x2 是目的寄存器，后面的 x0 与移位后的 x0 是来源。第二条将 3a 与 b 相加写回 x0。RET 将控制转回调用者；它不是“把 x0 发送出去”，返回值位置是调用双方遵守的约定。</p>
-<div class="worked"><p><strong>代入 a=5、b=7，逐步推导。</strong>入口：x0=5、x1=7；第一条后：x2=15，x0 和 x1 不变；第二条后：x0=22；返回后，调用者按约定从 x0 取得 22。x2 的中间值只是为了保存计算结果，不对应内存中的某个局部变量。</p></div>
+<figure class="worked">
+  <figcaption>代入 <code>a=5</code>、<code>b=7</code>，逐步跟踪寄存器状态。</figcaption>
+  <ol class="register-trace">
+    <li><strong>入口</strong> <code>x0=5</code>、<code>x1=7</code></li>
+    <li><strong>第一条 ADD 后</strong> <code>x2=15</code>，<code>x0</code> 和 <code>x1</code> 不变</li>
+    <li><strong>第二条 ADD 后</strong> <code>x0=22</code></li>
+    <li><strong>返回后</strong> 调用者按约定从 <code>x0</code> 取得 22</li>
+  </ol>
+  <p><code>x2</code> 的中间值只是为了保存计算结果，不对应内存中的某个局部变量。</p>
+</figure>
 <p>这也解释了一个容易混淆的地方：变量名属于源程序；寄存器名属于机器程序。编译器可以让一个变量在不同时刻位于不同位置，也可以让同一寄存器在不同时间保存不同变量。后端的工作不是给每个源变量永久分配一个寄存器。</p>
 <h3>机器码、汇编和反汇编是什么关系</h3>
 <p>CPU 不读取文本形式的 ADD，而是读取指令编码。汇编是编码的可读写法；汇编器将文本及符号转换成目标文件，链接器再把不同函数和数据的地址关系拼接起来。反汇编则从编码恢复可读的指令形式。源代码的一行不对应固定数量的机器指令，汇编中的标签、注释和某些指令性说明也不是可执行指令。</p>
@@ -58,6 +67,10 @@ scale_add:
 </form>
 <details id="quiz-1-answer"><summary>展开参考答案（无脚本时也可阅读）</summary><p>不意味着。缓存容量通常是微架构属性，ISA 可以保持相同。类似地，一次运行更快不能直接证明编译器选择了更好的指令；缓存状态、输入和具体 CPU 都可能影响结果。</p></details>
 </div><div class="exercise quiz" id="worked-1"><h3>纸笔练习 · 先推导，再对照</h3><p>设 scale_add 的入口 x0=6、x1=4。逐条写出两条 ADD 后的 x2、x0，并说明哪些寄存器代表源变量。</p><p class="quiz-hint">输入已在题干给定；把状态或时间逐步列出，再用下方解析核对。无需编译器或网络，解释题不自动评分。</p>
+<details class="exercise-hint">
+  <summary>查看提示：如何记录每一步的状态</summary>
+  <p>先列入口的两个参数。每条 ADD 只更新自己的目的寄存器，移位操作数按当时的寄存器值计算。最后用源表达式 <code>3a+b</code> 核对。</p>
+</details>
 <form hidden novalidate><label class="quiz-label" for="worked-1-input">你的推导</label><textarea id="worked-1-input" rows="5" name="explanation" placeholder="写出中间步骤与依据"></textarea><div class="quiz-actions"><button type="submit" aria-controls="worked-1-answer" aria-expanded="false">查看推导与答案</button><button type="reset" class="quiz-reset">重新作答</button></div><p class="quiz-status" role="status" aria-live="polite"></p></form><details id="worked-1-answer"><summary>展开推导与答案（无脚本时可用）</summary><p>第一条后 x2=6+(6<<1)=18，x0 仍为 6；第二条后 x0=18+4=22。x0 先承载 a 后承载结果，x2 承载中间值，寄存器和源变量并非永久一一对应。检查：直接计算 6×3+4=22。这个纸笔检查验证状态推导，不验证具体 CPU 的运行周期。</p></details></div>
 </section>
 <div class="pager"><a href="README.html">← 学习说明</a><a href="README.html">总目录</a><a href="02-compute.html">第 2 章 →</a></div></main><footer>正文、例子与答案均已包含 · 无需联网或生成内容 · 自测输入仅留在当前页面</footer></body></html>
